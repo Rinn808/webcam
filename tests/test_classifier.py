@@ -42,7 +42,7 @@ def test_focused_uses_personal_baseline(
     [
         ("yaw", 32.0, 2.0, S.LOOKING_AWAY),
         ("pitch", -23.0, 2.0, S.LOOKING_AWAY),
-        ("ear", -0.11, 1.5, S.DROWSY),
+        ("ear", -0.24, 1.5, S.DROWSY),
         ("mar", 0.5, 1.0, S.YAWNING),
     ],
 )
@@ -96,7 +96,7 @@ def test_perclos_alone(
     rules: RuleBasedClassifier, clock: FakeClock, neutral: FrameFeatures
 ) -> None:
     """20 lần nhắm 1 giây, cách nhau 2 giây, không lần nào quá 1,5s."""
-    closed = replace(neutral, ear=0.15)
+    closed = replace(neutral, ear=0.06)
     for t in range(61):
         clock.seconds = t
         f = closed if t % 3 == 0 and t < 60 else neutral
@@ -106,6 +106,17 @@ def test_perclos_alone(
     assert out.state == S.DROWSY and "PERCLOS" in out.reasons[0]
     assert rules.perclos == pytest.approx(1 / 3)
     assert rules.predict(neutral, clock.advance(20)).state == S.FOCUSED
+
+
+def test_looking_down_is_not_closed_eyes(
+    rules: RuleBasedClassifier, clock: FakeClock, neutral: FrameFeatures
+) -> None:
+    """Liếc xuống bàn phím 2 trong mỗi 4 giây, mi còn 55% mốc: không buồn ngủ."""
+    down = replace(neutral, ear=0.55 * neutral.ear)
+    for i in range(900):
+        out = rules.predict(down if i % 40 < 20 else neutral, clock.advance(0.1))
+        assert out.state == S.FOCUSED
+    assert rules.perclos == 0
 
 
 def test_reopened_eyes_end_drowsy(
@@ -160,7 +171,7 @@ def test_priority_can_change(
     order = list(config.behavior.priority)
     order[1], order[3] = order[3], order[1]
     other = replace(config.behavior, priority=order)
-    both = replace(neutral, ear=0.12, mar=0.6, pitch=30)
+    both = replace(neutral, ear=0.06, mar=0.6, pitch=30)
     for cfg, expected in [(config.behavior, S.DROWSY), (other, S.LOOKING_AWAY)]:
         rules = RuleBasedClassifier(cfg, baseline)
         rules.predict(both, clock.now())

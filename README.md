@@ -336,3 +336,7 @@ Khuôn mặt, tư thế và tay dùng [MediaPipe Tasks](https://ai.google.dev/ed
 Phát hiện giọng người dùng [Silero VAD](https://github.com/snakers4/silero-vad), giấy phép MIT.
 
 Giao diện dùng [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro), [giấy phép OFL 1.1](assets/fonts/OFL.txt). Hai tệp trong `assets/fonts` đã bỏ phần hinting bằng `fonttools subset --no-hinting` vì phần này làm mỗi lần vẽ chữ chậm khoảng 4 lần; hình chữ và bộ ký tự giữ nguyên. Âm báo `assets/sounds/alert.wav` được tạo riêng cho dự án.
+
+## Giấy phép
+
+Mã nguồn phát hành theo [GNU AGPL-3.0](LICENSE). Bạn được dùng, sửa và chia sẻ lại. Bản đã sửa khi phân phối, hoặc cho người khác dùng qua mạng, cũng phải công khai mã nguồn theo cùng giấy phép. Model, phông chữ và giọng đọc ở mục trên giữ giấy phép riêng của chúng.

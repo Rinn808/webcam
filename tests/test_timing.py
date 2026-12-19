@@ -57,14 +57,14 @@ def test_blinks_exclude_noise_long_closures_and_gaps(
     tracker = BlinkTracker(config.behavior)
     for t, ratio in [
         (0.0, 1.0),
-        (1.0, 0.6),
-        (1.05, 0.76),
+        (1.0, 0.3),
+        (1.05, 0.46),
         (1.2, 0.9),
-        (2.0, 0.5),
+        (2.0, 0.3),
         (2.02, 1.0),
         (3.0, 0.2),
         (5.0, 1.0),
-        (6.0, 0.4),
+        (6.0, 0.2),
         (6.1, None),
         (6.2, 1.0),
     ]:
@@ -88,7 +88,7 @@ def test_perclos_uses_observed_seconds(config: Settings, clock: FakeClock) -> No
     """Vắng 10 giây nên 20 giây nhắm trên 50 giây quan sát bằng 40%."""
     # Nới giới hạn mỗi lần nhắm để chỉ kiểm tra cách chia cho số giây quan sát.
     tracker = BlinkTracker(replace(config.behavior, drowsy_s=60))
-    tracker.update(0.5, clock.now())
+    tracker.update(0.2, clock.now())
     tracker.update(1.0, clock.advance(20))
     tracker.update(None, clock.advance(10))
     tracker.update(1.0, clock.advance(10))

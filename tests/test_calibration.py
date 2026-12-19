@@ -41,7 +41,7 @@ def test_median_freezes_and_restart() -> None:
     session = Calibrator(config)
     for t, v in [(0, 1.0), (1, 2.0), (4.9, 3.0)]:
         assert session.update(sample(v), t) is None
-    assert session.update(sample(90), 5) == Baseline(2.5, -2.5, 0.25, 0.125)
+    assert session.update(sample(20), 5) == Baseline(2.5, -2.5, 0.25, 0.125)
     assert session.update(sample(20), 6) is None
     assert session.progress == 1
     session.restart()
@@ -60,6 +60,20 @@ def test_absence_and_pause_do_not_advance_time() -> None:
     assert session.update(sample(4), 200) is None
     assert session.progress == pytest.approx(0.4)
     assert session.update(sample(5), 203) is not None
+
+
+def test_looking_down_is_not_a_baseline() -> None:
+    """Cúi 35,6° lúc mở app từng thành mốc, rồi nhìn thẳng bị báo nhìn chỗ khác."""
+    session = Calibrator(load_settings().calibration)
+    down, straight = replace(sample(2), pitch=35.6), replace(sample(2), pitch=10.0)
+    for t in range(20):
+        assert session.update(down, t) is None
+    assert session.progress == 0 and not session.facing
+    found = [session.update(straight, t) for t in range(20, 26)][-1]
+    assert session.facing and found is not None and found.pitch == 10
+    session.restart()
+    assert session.update(replace(sample(2), yaw=-50), 30) is None
+    assert not session.facing
 
 
 def test_stalled_or_non_finite_samples() -> None:

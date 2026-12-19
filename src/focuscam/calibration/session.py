@@ -31,6 +31,7 @@ class Calibrator:
         self._samples: list[tuple[float, float, float, float]] = []
         self._elapsed = 0.0
         self._last: float | None = None
+        self.facing = True
 
     def interrupt(self) -> None:
         """Bỏ qua thời gian tạm nghỉ hoặc mất mặt."""
@@ -52,6 +53,14 @@ class Calibrator:
             return None
         row = (features.yaw, features.pitch, features.ear, features.mar)
         if not all(map(isfinite, row)):
+            self.interrupt()
+            return None
+        # Lấy mốc lúc đang cúi thì sau đó nhìn thẳng lại bị coi là nhìn chỗ khác.
+        self.facing = (
+            abs(features.yaw) <= self.config.max_yaw_deg
+            and abs(features.pitch) <= self.config.max_pitch_deg
+        )
+        if not self.facing:
             self.interrupt()
             return None
         if self._last is not None:

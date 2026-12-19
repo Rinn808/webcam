@@ -173,7 +173,7 @@ Dùng chế độ chạy bình thường. Lệnh `--check` tự tắt sau 5 giâ
 | Ưu tiên mặc định | Điều kiện vào | Điểm thô/giây |
 | --- | --- | ---: |
 | ABSENT | Luật nền chỉ xét mặt. Bước 4.1 còn kiểm tra người trước khi tính điểm | −4 |
-| DROWSY | EAR dưới 70% mốc trên 1,5 giây hoặc PERCLOS trên 30% | −5 |
+| DROWSY | EAR dưới 40% mốc trên 1,5 giây hoặc PERCLOS trên 30% | −5 |
 | YAWNING | MAR cao hơn mốc trên 0,38 liên tục trên 1 giây | −1 |
 | LOOKING_AWAY | Độ lệch tuyệt đối Yaw trên 25° hoặc Pitch trên 20° liên tục trên 2 giây | −3 sau ân hạn |
 | TALKING | Độ lệch chuẩn của biến thiên MAR trên 0,06 trong cửa sổ 2 giây, có cả nhịp mở và khép đủ lớn. Bỏ qua khi đang cười (`mouthSmile` trên `smile_max` 0,45); khi cười cũng không xét ngáp | −2 |
@@ -193,7 +193,7 @@ Tất cả ngưỡng hành vi, thời lượng, thứ tự ưu tiên và trọng
 Thực hiện trong chế độ chạy bình thường, không thêm `--check`.
 
 - [ ] Ngồi ở tư thế làm việc, chọn chỗ đủ sáng, giữ một khuôn mặt trong khung. Khi hiện **Nhìn thẳng vào màn hình**, mở mắt tự nhiên, thả lỏng miệng và nhìn vào giữa màn hình.
-- [ ] Sau 5 giây có dữ liệu hợp lệ, kiểm tra **Đã hiệu chuẩn** và bốn giá trị ở cột **Mốc**. Khoảng bị gián đoạn quá 1 giây được bỏ qua. Mở `calibration.json` trong thư mục dữ liệu để kiểm tra `yaw`, `pitch`, `ear`, `mar`. Cột mốc của Roll và Gaze để trống có chủ ý.
+- [ ] Sau 5 giây có dữ liệu hợp lệ, kiểm tra **Đã hiệu chuẩn** và bốn giá trị ở cột **Mốc**. Khoảng bị gián đoạn quá 1 giây được bỏ qua. Cúi hoặc ngửa quá 25°, hoặc quay quá 45°, thì bảng hiện **Chờ bạn nhìn thẳng** và tiến trình dừng lại. Mở `calibration.json` trong thư mục dữ liệu để kiểm tra `yaw`, `pitch`, `ear`, `mar`. Cột mốc của Roll và Gaze để trống có chủ ý.
 - [ ] Quay đầu trái/phải, cúi/ngẩng, rồi nghiêng đầu. Quan sát lần lượt Yaw, Pitch và Roll. Nhấn `l` để ẩn/hiện sáu mốc và ba trục ở mũi. Trục X màu đỏ, Y xanh lá, hướng ra trước mặt màu xanh dương. Trục hướng về camera có thể trông rất ngắn khi nhìn thẳng.
 - [ ] Chớp mắt chậm. EAR thường giảm trong lúc hai hệ số eyeBlink tăng. Há miệng rồi khép lại, kiểm tra MAR và jawOpen. Giữ đầu yên và liếc trái/phải để xem Gaze thay đổi.
 - [ ] Nhấn `c` và tạm rời khung hình. Thanh tiến trình phải dừng, các số hiện tại chuyển thành dấu gạch. Khi trở lại, nhìn thẳng đến khi có mốc mới. Tệp cũ được giữ nguyên đến lúc ghi thành công.

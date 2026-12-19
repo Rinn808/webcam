@@ -144,11 +144,15 @@ class CalibrationSettings:
 
     duration_s: float
     max_gap_s: float
+    max_yaw_deg: float
+    max_pitch_deg: float
     path: Path
 
     def __post_init__(self) -> None:
         _positive("calibration.duration_s", self.duration_s)
         _positive("calibration.max_gap_s", self.max_gap_s)
+        _positive("calibration.max_yaw_deg", self.max_yaw_deg)
+        _positive("calibration.max_pitch_deg", self.max_pitch_deg)
 
 
 @dataclass(frozen=True)

@@ -159,6 +159,8 @@ pose:
 calibration:
   duration_s: 5
   max_gap_s: 1.0          # Bỏ quãng bị khựng, không đếm số khung
+  max_yaw_deg: 45         # Quay quá mức này thì chưa lấy mốc; rộng vì camera có thể đặt lệch bên
+  max_pitch_deg: 25       # Cúi hoặc ngửa quá mức này thì chưa lấy mốc
   path: calibration.json
 
 behavior:
@@ -169,8 +171,8 @@ behavior:
   yaw_exit_deg: 18
   pitch_enter_deg: 20
   pitch_exit_deg: 14
-  ear_close_ratio: 0.70
-  ear_open_ratio: 0.80
+  ear_close_ratio: 0.40   # Nhắm thật còn 5–30% mốc; nhìn xuống bàn phím vẫn còn 45–70%
+  ear_open_ratio: 0.50
   drowsy_s: 1.5
   eye_window_s: 60
   perclos_min_valid_s: 45

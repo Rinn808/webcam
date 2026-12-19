@@ -35,6 +35,7 @@ class AnalysisResult:
     focus: FocusStatus | None = None
     scene: Scene | None = None
     lips: LipVector | None = None
+    facing: bool = True  # False: chưa nhìn thẳng nên việc lấy mốc đang chờ
     frame_id: int = 0  # Thứ tự của ảnh đã sinh ra kết quả này
 
 
@@ -84,6 +85,7 @@ class FaceAnalysis:
             focus,
             scene,
             lips,
+            self.calibration.facing,
         )
 
     def _save(self, baseline: Baseline) -> None:

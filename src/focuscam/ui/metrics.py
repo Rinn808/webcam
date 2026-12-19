@@ -26,6 +26,8 @@ def _status(draw: Canvas, result: AnalysisResult) -> None:
         label, color = "Chưa thấy mặt", GOLD
     elif result.features is None:
         label, color = "Chưa đủ dữ liệu", GOLD
+    elif result.baseline is None and not result.facing:
+        label, color = "Chờ bạn nhìn thẳng", GOLD
     elif result.baseline is None:
         label, color = "Đang hiệu chuẩn", GOLD
     else:
