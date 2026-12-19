@@ -1,0 +1,106 @@
+# Luật nhắc nhở và cảnh báo của bước 5. Thời gian tính bằng giây.
+#
+# Mỗi luật:
+#   when       Một điều kiện: attention (FOCUSED, DISTRACTED, DROWSY, ABSENT)
+#              hoặc activity (tên trong config/default.yaml, ví dụ USING_PHONE).
+#   mode       continuous: giữ liên tục after_s giây.
+#              total: cộng dồn after_s giây, báo xong thì đếm lại từ 0.
+#              missing: after_s giây không thấy điều kiện.
+#   cooldown_s Khoảng cách tối thiểu giữa hai lần báo của cùng luật.
+#              Nếu tình trạng còn tiếp diễn, lần sau báo ở mức kế tiếp.
+#   max_repeats Số lần báo tối đa trong một đợt liên tục.
+#   levels     Kênh cho lần 1, lần 2, lần 3... Lần vượt danh sách dùng mức cuối.
+#              Kênh: overlay, notify, sound, voice.
+#   action     pause: tạm dừng ghi phiên, tự chạy tiếp khi điều kiện hết.
+#   urgent     true: giọng đọc ngắt câu đang nói.
+# Câu nhắc của mỗi luật nằm trong voice_lines.yaml.
+
+title: FocusCam
+voices:                                   # Giọng hệ thống, dự phòng khi thiếu voice pack
+  say: Linh                               # macOS
+  sapi5: An                               # Windows, cần cài gói giọng tiếng Việt
+sound: assets/sounds/alert.wav
+banner_s: 8                               # Banner tự ẩn sau số giây này
+snooze_s: 600                             # Phím S tạm hoãn mọi cảnh báo
+max_per_hour: 12                          # Không tính tạm dừng phiên
+quiet_hours: []                           # Ví dụ ["22:00-07:00", "12:00-13:00"]
+
+status:
+  snoozed: Tạm hoãn cảnh báo 10 phút
+  dnd_on: Đã bật Không làm phiền
+  dnd_off: Đã tắt Không làm phiền
+
+rules:
+  distracted_long:
+    label: Mất tập trung lâu
+    when: {attention: DISTRACTED}
+    mode: continuous
+    after_s: 60
+    cooldown_s: 120
+    max_repeats: 3
+    levels: [[overlay, notify], [overlay, notify, sound], [overlay, sound, voice]]
+
+  phone_usage:
+    label: Dùng điện thoại
+    when: {activity: USING_PHONE}
+    mode: continuous
+    after_s: 30
+    cooldown_s: 60
+    max_repeats: 3
+    levels: [[overlay, notify, sound], [overlay, notify, sound, voice]]
+
+  drowsy:
+    label: Buồn ngủ
+    when: {activity: DROWSY}
+    mode: continuous
+    after_s: 5
+    cooldown_s: 20
+    max_repeats: 3
+    levels: [[overlay, sound, voice], [overlay, notify, sound, voice]]
+
+  sleeping:
+    label: Có thể đang ngủ
+    when: {activity: SLEEPING}
+    mode: continuous
+    after_s: 10
+    cooldown_s: 15
+    max_repeats: 5
+    levels: [[overlay, sound, voice]]
+    urgent: true
+
+  absent_pause:
+    label: Vắng mặt, tạm dừng phiên
+    when: {attention: ABSENT}
+    mode: continuous
+    after_s: 300
+    cooldown_s: 1
+    max_repeats: 1
+    levels: [[overlay]]
+    action: pause
+
+  focus_streak:
+    label: Tập trung 25 phút
+    when: {attention: FOCUSED}
+    mode: continuous
+    after_s: 1500
+    cooldown_s: 1500
+    max_repeats: 3
+    levels: [[overlay, notify]]
+
+  eye_break_20_20_20:
+    label: Nghỉ mắt 20-20-20
+    when: {activity: WORKING_SCREEN}
+    mode: total
+    after_s: 1200
+    cooldown_s: 60
+    max_repeats: 1
+    levels: [[overlay, notify]]
+
+  hydration:
+    label: Uống nước
+    when: {activity: DRINKING}
+    mode: missing
+    after_s: 3600
+    cooldown_s: 1800
+    max_repeats: 3
+    levels: [[overlay, notify]]

@@ -1,0 +1,101 @@
+# Câu nhắc của từng luật trong alerts.yaml. Mỗi lần nhắc chọn ngẫu nhiên một câu
+# khác câu vừa dùng.
+#
+#   light   Lần nhắc đầu, nhẹ nhàng.
+#   firm    Từ lần thứ hai trong cùng một đợt, nghiêm hơn. Bỏ trống thì dùng light.
+#   late    Thay cho light trong khung giờ late bên dưới.
+#
+# Số thứ tự là một phần của mã câu, ví dụ drowsy.light.2, và ghép với tệp
+# drowsy.light.2.wav. Muốn bỏ một câu thì xóa dòng đó, đừng đánh số lại.
+# {minutes} được thay bằng thời lượng, ví dụ "25 phút", và chỉ dùng một lần mỗi câu.
+#
+# Có thể chèn âm thanh tự nhiên vào giữa câu bằng thẻ tiếng Anh: <short pause>,
+# <long pause>, <laugh>, <chuckle>, <sigh>, <breath>, <yawn>... Chỉ Gemini đọc được
+# thẻ; trên màn hình và với giọng khác, thẻ tự bị bỏ. Đừng viết chỉ dẫn giọng điệu
+# vào câu, hãy sửa styles trong voice.yaml.
+
+late: "23:00-05:00"
+minutes: [1, 3, 5, 20, 25, 50, 60, 75, 90, 120]   # Các đoạn "N phút" có sẵn tiếng
+
+lines:
+  distracted_long:
+    light:
+      1: Ơ, đang làm dở mà. Quay lại chút nhé.
+      2: Nghĩ gì mà xa xăm thế? <short pause> Làm tiếp thôi nào.
+      3: Này, việc vẫn đang chờ bạn đấy.
+    firm:
+      1: Thôi nào, xao nhãng hơi lâu rồi đó. Tập trung lại đi.
+      2: Vẫn chưa quay lại à? Làm nốt rồi nghỉ cho đã.
+      3: "{minutes} rồi đấy. Vào việc thôi bạn ơi."
+    late:
+      1: Khuya rồi đó. Làm nốt cho xong rồi đi ngủ nhé.
+      2: Muộn rồi, tập trung thêm chút nữa là được nghỉ thôi.
+
+  phone_usage:
+    light:
+      1: Điện thoại để đó đã, lát nữa xem cũng được mà.
+      2: Lướt chút thôi nha, việc đang chờ kìa.
+      3: Ê, bỏ điện thoại xuống chút nào.
+    firm:
+      1: Vẫn cầm điện thoại à? <sigh> Úp nó xuống bàn đi nhé.
+      2: Thôi, cất điện thoại đi. Làm xong rồi lướt thoải mái.
+      3: Điện thoại lâu quá rồi đó. Để nó ra xa một chút đi.
+    late:
+      1: Khuya rồi còn lướt điện thoại à? Cất đi rồi nghỉ sớm nhé.
+      2: Muộn rồi đó, bỏ điện thoại xuống cho mắt nghỉ chút nha.
+
+  drowsy:
+    light:
+      1: Ê, <short pause> mắt díp lại rồi kìa. Đứng dậy rửa mặt cái nhé.
+      2: Buồn ngủ rồi phải không? Vươn vai một cái đi nào.
+      3: Đi lấy cốc nước rồi quay lại cho tỉnh nhé.
+    firm:
+      1: Bạn gật gù nãy giờ rồi đó. Đứng dậy đi lại một chút đi.
+      2: Không ổn rồi. Nghỉ mười phút rồi làm tiếp nhé.
+      3: <sigh> Thôi đừng cố nữa, ra ngoài hít thở một chút đi.
+    late:
+      1: Khuya rồi đó, buồn ngủ thì đi ngủ thôi.
+      2: Muộn lắm rồi, để mai làm tiếp nhé.
+
+  sleeping:
+    light:
+      1: Dậy thôi, dậy thôi! Bạn ngủ gục mất rồi.
+      2: Ê, dậy đi nào! Ngủ thế này mỏi cổ lắm đó.
+      3: Này, tỉnh dậy đi! Bạn vừa ngủ quên đấy.
+    firm:
+      1: Dậy ngay nào! Mệt quá thì lên giường ngủ hẳn hoi nhé.
+      2: Vẫn còn ngủ à? Đứng dậy đi nào!
+      3: Dậy đi bạn ơi! Đứng lên rửa mặt ngay nào.
+    late:
+      1: Khuya lắm rồi. Dậy đi, lên giường ngủ cho ngon.
+      2: Dậy nào! Tắt máy rồi đi ngủ thôi, muộn lắm rồi.
+
+  absent_pause:
+    light:
+      1: Bạn đi đâu rồi? Mình tạm dừng phiên, về thì chạy tiếp nhé.
+      2: Bạn rời khỏi bàn được {minutes} rồi. Mình tạm dừng, khi nào về mình chạy tiếp.
+      3: Không thấy bạn đâu nên mình tạm dừng phiên này nhé.
+
+  focus_streak:
+    light:
+      1: <chuckle> Giỏi ghê, tập trung liền {minutes} rồi! Nghỉ một chút nhé.
+      2: Làm tốt lắm! Đứng dậy vươn vai rồi làm tiếp nào.
+      3: "{minutes} không xao nhãng, quá đỉnh! Thư giãn chút đi."
+    late:
+      1: Giỏi quá! Mà khuya rồi đó, nghỉ sớm nhé.
+      2: Tập trung tốt lắm! Muộn rồi, xong việc thì đi ngủ nha.
+
+  eye_break_20_20_20:
+    light:
+      1: Cho mắt nghỉ chút nào. Nhìn ra xa hai mươi giây nhé.
+      2: Bạn nhìn màn hình suốt {minutes} rồi đó. Ngó ra cửa sổ một lát đi.
+      3: Chớp mắt vài cái rồi nhìn ra xa một chút nhé.
+
+  hydration:
+    light:
+      1: Uống miếng nước đi, lâu rồi chưa thấy bạn uống đó.
+      2: Đã {minutes} chưa uống nước rồi. Làm vài ngụm nhé.
+      3: Khát chưa? <short pause> Lấy cốc nước đi nào.
+    late:
+      1: Uống ngụm nước ấm rồi chuẩn bị nghỉ nhé.
+      2: Khuya rồi, uống chút nước thôi nha.

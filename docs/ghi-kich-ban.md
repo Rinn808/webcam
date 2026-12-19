@@ -1,0 +1,71 @@
+# Ghi kịch bản có nhãn để đánh giá
+
+Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn bấm. Script đánh giá chạy luật hiện tại trên các bản ghi này rồi so với nhãn của bạn. Tệp chỉ có số đo, **không có ảnh, video hay âm thanh**. Khi mic bật, mỗi khung có thêm một con số: xác suất có giọng người.
+
+## Chuẩn bị
+
+1. Mở ứng dụng: `python3 tasks.py run`. Ngồi đúng chỗ, đúng ánh sáng như khi dùng hằng ngày.
+2. Chờ hiện **Đã hiệu chuẩn**. Đổi chỗ ngồi thì bấm `c` để lấy lại mốc.
+3. Bấm `d` để bật Không làm phiền, tránh tiếng nhắc chen vào.
+4. Bấm `m` để bật mic và **để bật trong mọi kịch bản**, kể cả lúc ăn. Thiếu tín hiệu này thì sau không đánh giá được phần kết hợp âm thanh.
+5. Tắt nhạc, video và tránh có người khác nói gần đó. App chỉ biết có giọng người, không biết là giọng của ai.
+
+## Cách ghi một kịch bản
+
+1. Bấm `r` để bắt đầu ghi. Dòng chữ phía trên video nhắc các phím số.
+2. Bấm số của nhãn, rồi làm hành động đó. Dòng chữ hiện nhãn kèm **Có giọng** hoặc **Không giọng**; nói thử một câu để chắc mic đang thu. 3 giây đầu sau khi bấm không tính điểm, nên bạn có thời gian rời tay khỏi bàn phím.
+3. Nếu dừng hành động giữa chừng, bấm `0`. Khi làm tiếp, bấm lại số cũ.
+4. Bấm `r` để kết thúc. Mỗi kịch bản một lần `r`, để báo cáo tách được từng tệp.
+
+| Phím | Nhãn |
+| --- | --- |
+| `1` | Nói chuyện |
+| `2` | Ăn, gồm cả lúc gắp và lúc nhai |
+| `3` | Vừa ăn vừa nói |
+| `4` | Uống |
+| `5` | Chống cằm |
+| `6` | Nhai kẹo cao su |
+| `0` | Khác, làm việc |
+
+## Các kịch bản
+
+| # | Kịch bản | Phím | Làm gì |
+| --- | --- | --- | --- |
+| 1 | Nói, không khua tay | `1` | Nói liên tục như đang họp, hai tay để dưới bàn |
+| 2 | Nói, có khua tay | `1` | Vừa nói vừa đưa tay, có lúc tay ngang mặt |
+| 3 | Ăn bằng tay | `2` | Bánh mì, trái cây, bánh. Không nói |
+| 4 | Ăn bằng thìa hoặc đũa | `2` | Cơm, phở, mì. Ăn với tốc độ thường ngày, không nói |
+| 5 | Nhai ngậm miệng | `2` | Miếng to, nhai kỹ 10–30 giây, tay để xuống, môi khép |
+| 6 | Vừa ăn vừa nói | `3` | Nói khi trong miệng còn đồ ăn, như đang ăn với bạn |
+| 7 | Uống nước | `4`, `0` | Bấm `4` rồi uống vài ngụm, đặt cốc thì bấm `0`. Lặp 5–6 lần, mỗi lần uống trên 5 giây |
+| 8 | Chống cằm | `5` | Tay đỡ cằm hoặc má, miệng yên, đổi tay một lần |
+| 9 | Làm việc bình thường | `0` | Gõ phím, đọc màn hình. Cần để biết app có báo nhầm khi không có gì |
+| 10 | Nhai kẹo cao su (nếu có) | `6` | Vừa nhai vừa nhìn màn hình |
+
+Kịch bản 1 đến 6 quyết định tỉ lệ nhầm Nói ↔ Ăn, nên ưu tiên ghi trước. Bấm nhầm nhãn thì xóa tệp đó rồi ghi lại.
+
+Tệp nằm trong `recordings/` của [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng). Nên đổi tên cho dễ đọc trong báo cáo, ví dụ `noi_khua_tay.jsonl`.
+
+## Chạy đánh giá
+
+```bash
+python3 tasks.py evaluate
+```
+
+Lệnh này chấm mọi tệp có nhãn và lưu `eval_<ngày>.md` vào `reports/` của thư mục dữ liệu. Chạy lại trong ngày thì thêm số thứ tự, không ghi đè báo cáo cũ.
+
+- **Nhầm Nói ↔ Ăn**: số giây nói bị báo Ăn cộng số giây ăn bị báo Nói, chia cho tổng số giây nói và ăn. Mục tiêu dưới 10%. Luôn xem cùng dòng **Nhận ra Nói, nhận ra Ăn**: app bỏ sót hết thì tỉ lệ nhầm cũng là 0%.
+- **Vừa ăn vừa nói**: app chưa có nhãn này nên recall đang là 0%. Báo Ăn hoặc Nói ở đoạn này không bị tính là báo nhầm.
+- **Có giọng**: phần thời gian nghe thấy giọng người trong từng tệp. Tệp nói nên cao, tệp ăn nên gần 0%; hiện `mic tắt` thì nên ghi lại tệp đó. Luật nhận diện hiện tại chưa dùng số này.
+- **Số đo miệng theo nhãn thật**: trung vị và khoảng 10%–90% của từng đặc trưng. Nhai thường đều và chậm (khoảng 1–2,5 nhịp mỗi giây), môi hay khép; nói thì nhịp rối, khẩu hình đổi nhiều. Hiện chỉ để xem số đo nào tách được hai nhãn, luật nhận diện chưa dùng.
+- **Nhai kẹo cao su**: chỉ theo dõi xem có bị báo thành Nói hay không.
+
+## Chấm bằng luật cũ để lấy mốc
+
+`baseline/luat_buoc_A.zip` là mã nguồn trước khi sửa lỗi nhầm Nói và Ăn. Chấm cùng các bản ghi bằng bản này sẽ ra mốc để so sánh. Giải nén ra thư mục nào cũng được:
+
+```bash
+unzip -q baseline/luat_buoc_A.zip -d /tmp/focuscam_moc && .venv/bin/python /tmp/focuscam_moc/scripts/evaluate_activity.py
+```
+
+Báo cáo của cả hai bản đều vào `reports/` của thư mục dữ liệu, nên chạy luật cũ trước rồi luật mới để số thứ tự dễ theo dõi.

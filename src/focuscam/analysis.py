@@ -1,0 +1,119 @@
+"""Điều phối nhận diện, phép đo và hiệu chuẩn cho một khung."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from .behavior.monitor import BehaviorMonitor, FocusStatus
+from .calibration.session import Baseline, Calibrator
+from .calibration.storage import CalibrationStore
+from .detectors.base import Detector, Frame
+from .detectors.observations import Scene
+from .detectors.scene import SceneDetector, with_face
+from .features.extractor import FeatureExtractor, FrameFeatures
+from .lipread.features import LipVector, lip_vector
+from .utils.profiler import PROFILER
+
+if TYPE_CHECKING:
+    from .detectors.face import FaceDetection
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class AnalysisResult:
+    """Dữ liệu cần thiết để hiển thị, không chứa ảnh."""
+
+    features: FrameFeatures | None
+    baseline: Baseline | None
+    progress: float
+    show_axes: bool
+    face_present: bool
+    save_failed: bool
+    focus: FocusStatus | None = None
+    scene: Scene | None = None
+    lips: LipVector | None = None
+    frame_id: int = 0  # Thứ tự của ảnh đã sinh ra kết quả này
+
+
+@dataclass
+class FaceAnalysis:
+    """Kết nối bộ phát hiện, bộ trích xuất và phiên hiệu chuẩn."""
+
+    detector: Detector[FaceDetection]
+    extractor: FeatureExtractor
+    calibration: Calibrator
+    store: CalibrationStore | None
+    show_axes: bool
+    save_failed: bool = False
+    monitor: BehaviorMonitor | None = None
+    scene_detector: SceneDetector | None = None
+
+    def process(self, frame: Frame, now: float) -> AnalysisResult:
+        """Phân tích ảnh và ghi mốc một lần sau mỗi đợt hiệu chuẩn."""
+        ms = int(now * 1000)
+        scene = (
+            self.scene_detector.detect(frame, ms) if self.scene_detector else Scene()
+        )
+        with PROFILER.stage("face"):
+            face = self.detector.detect(frame, ms)
+        height, width = frame.shape[:2]
+        if face is not None and self.scene_detector is not None:
+            scene = with_face(scene, face.points, width, height)
+        with PROFILER.stage("features"):
+            features = self.extractor.extract(face, width, height)
+            baseline = self.calibration.update(features, now)
+            lips = lip_vector(face.points, face.mouth_shapes) if face else None
+        if baseline is not None:
+            self._save(baseline)
+        focus = None
+        if self.monitor is not None:
+            with PROFILER.stage("classifier"):
+                focus = self.monitor.update(
+                    features, now, face is not None, self.calibration.baseline, scene
+                )
+        return AnalysisResult(
+            features,
+            self.calibration.baseline,
+            self.calibration.progress,
+            self.show_axes,
+            face is not None,
+            self.save_failed,
+            focus,
+            scene,
+            lips,
+        )
+
+    def _save(self, baseline: Baseline) -> None:
+        if self.store is None:
+            return
+        try:
+            self.store.save(baseline)
+            logger.info("Đã lưu mốc hiệu chuẩn tại %s", self.store.path)
+        except OSError as exc:
+            self.save_failed = True
+            logger.error("Không lưu được mốc hiệu chuẩn. %s", exc)
+
+    def handle_key(self, key: str) -> None:
+        """Đổi chế độ vẽ, hiệu chuẩn lại hoặc ngắt tính thời gian nghỉ."""
+        if key in ("c", "p") and self.monitor is not None:
+            self.monitor.interrupt()
+        if key in ("c", "p") and self.scene_detector is not None:
+            self.scene_detector.reset()
+        if key == "c":
+            self.calibration.restart()
+            self.save_failed = False
+        elif key == "l":
+            self.show_axes = not self.show_axes
+        elif key == "p":
+            self.calibration.interrupt()
+
+    def close(self) -> None:
+        """Giải phóng MediaPipe khi ứng dụng dừng."""
+        try:
+            if self.scene_detector is not None:
+                self.scene_detector.close()
+        finally:
+            self.detector.close()

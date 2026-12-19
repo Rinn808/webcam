@@ -1,0 +1,306 @@
+# Nơi lưu nhật ký, báo cáo, mẫu môi. null là thư mục chuẩn của hệ điều hành:
+#   macOS    ~/Library/Application Support/FocusCam
+#   Windows  %LOCALAPPDATA%\FocusCam
+# Các đường dẫn khác trong mục calibration, journal và speech.lips tính từ đây.
+storage:
+  data_dir: null
+
+# auto để tự chọn theo hệ điều hành, hoặc ép một bản cài đặt.
+platform:
+  camera: auto            # avfoundation (Mac), msmf hoặc dshow (Windows)
+                          # msmf mở quá chậm thì thử dshow
+  notifier: auto          # osascript (Mac), toast (Windows) hoặc plyer
+  voice: auto             # Giọng dự phòng: say (Mac), sapi5 (Windows)
+
+# Camera tích hợp thường ở chỉ số 0. Camera có thể chọn độ phân giải gần nhất.
+camera:
+  index: 0
+  width: 1280
+  height: 720
+  fps: 30
+  mirror: true
+  permission_timeout_s: 60
+
+preview:
+  width: 1152             # Gồm video 896 px và bảng chỉ số
+  height: 504
+  scale: auto             # auto theo Scale của Windows, hoặc số từ 0.5 đến 3
+  fps_window: 30          # Số mốc thời gian dùng để tính FPS thực tế
+  poll_ms: 1              # Thời gian chờ phím khi camera đang bật
+  paused_poll_ms: 50
+  resume_delay_ms: 750    # Chống bật lại do phím P tự lặp khi đang giữ
+  check_seconds: 5        # Thời gian chạy thử với --check
+
+# Chữ có dấu vẽ bằng Pillow. Tệp .ttc dùng chỉ số 0 cho chữ thường, 1 cho chữ đậm.
+overlay:
+  font_path: assets/fonts/BeVietnamPro-Regular.ttf
+  font_bold_path: assets/fonts/BeVietnamPro-Bold.ttf
+  box_padding: 0.15       # Nới mỗi cạnh khung theo tỉ lệ kích thước vùng
+  box_style: rect         # rect, rotated (nghiêng theo đầu) hoặc cube3d (hộp 3D theo trục)
+  box_corners: true       # Chỉ nhấn bốn góc bo tròn; false thì viền liền
+  # One Euro Filter: đứng yên thì lọc mạnh, chạy nhanh thì gần như không lọc.
+  #   Khung rung khi ngồi yên: giảm min_cutoff. Khung chậm khi quay đầu: tăng beta.
+  # Đơn vị là Hz, tốc độ tính theo bề ngang khung hình mỗi giây. cube3d không cần lọc.
+  box_filter:
+    position: {min_cutoff: 1.0, beta: 100.0, d_cutoff: 5.0}  # Tâm và góc nghiêng
+    size: {min_cutoff: 1.0, beta: 20.0, d_cutoff: 5.0}       # Rộng và cao
+  blink_hz: 1.2           # Nhịp nhấp nháy khi mức tập trung là đỏ
+  panel_refresh_s: 0.1    # Nhịp vẽ lại bảng chữ; video và khung mặt vẽ mỗi khung
+
+# Cấu hình hiệu năng chọn sẵn. Giá trị trong profile đè lên các mục cùng tên bên dưới;
+# balanced dùng đúng các giá trị bên dưới. Phần quality vẫn tự giãn nhịp khi cần.
+performance:
+  profile: balanced       # low, balanced hoặc high
+  # Lần chạy đầu đo measure_s giây rồi gợi ý, không tự đổi. Xóa tệp path để đo lại.
+  path: performance.json
+  measure_s: 30
+  headroom: 2             # Xử lý nhanh gấp mấy lần camera thì gợi ý mức cao hơn
+  profiles:               # Xếp từ nhẹ đến nặng
+    low:
+      overlay: {panel_refresh_s: 0.2}
+      quality: {scales: [1, 2]}  # Thưa hơn nữa thì mất dấu cử động gõ và viết
+      sensors:
+        pose_every_n: 4
+        hand_every_n: 4
+        hand_idle_every_n: 8
+        object_interval_s: 0.8
+        object_ttl_s: 1.2
+    balanced: {}
+    high:
+      sensors:
+        pose_every_n: 2
+        hand_every_n: 2
+        hand_idle_every_n: 4
+        object_interval_s: 0.3
+        object_ttl_s: 0.6
+
+# Tự giãn nhịp pose, tay và YOLO khi FPS hiển thị thấp, tăng lại khi dư sức.
+quality:
+  target_fps: 20          # Dưới mức này liên tục hold_s giây thì giãn thêm một mức
+  recover_fps: 25         # Từ mức này liên tục hold_s giây thì tăng lại một mức
+  hold_s: 5
+  scales: [1, 2, 3]       # Hệ số nhân pose_every_n, hand_*_every_n, object_interval_s
+
+# Nhật ký SQLite. Không lưu ảnh trừ khi bật save_snapshots.
+journal:
+  path: focuscam.sqlite
+  reports_dir: reports
+  recordings_dir: recordings  # Phím R, chỉ số đo, dùng với --replay
+  sample_s: 1.0           # Một dòng samples mỗi giây
+  panel_events: 5         # Tối đa 5 dòng vừa bảng bên phải
+  save_snapshots: false
+  snapshots_dir: snapshots
+
+# Phụ đề lời nói. Âm thanh chỉ nằm trong RAM, không bao giờ ghi ra đĩa.
+speech:
+  mic_on_start: false     # Bật hoặc tắt khi chạy bằng phím M
+  device: null            # Tên hoặc số thiết bị; null là micro mặc định của máy
+  quiet_dbfs: -50         # Nhỏ hơn mức này thì chuyển sang đọc môi
+  noisy_dbfs: -30         # Tiếng nền lớn hơn mức này thì chuyển sang đọc môi
+  level_s: 0.3            # Cửa sổ đo độ lớn hiện tại
+  ambient_s: 3            # Hằng số thời gian khi đo tiếng nền lúc không nói
+  pre_roll_s: 1.5         # Nhãn Nói chuyện trễ 0,9–1,2 giây nên phải lấy lùi âm thanh
+  hold_s: 0.8             # Im lặng lâu hơn mức này thì chốt câu
+  min_s: 0.3
+  max_s: 12               # Câu dài hơn được cắt và nhận dạng từng phần
+  engine: auto            # auto: mlx trên Mac, faster trên Windows
+  models:
+    - engine: mlx         # Apple Silicon
+      repo: mlx-community/whisper-small-mlx
+      revision: 45f3915923c7a79a5a5b5a7d909d39aeb0e5630e
+      path: models/whisper-small
+    - engine: faster      # NVIDIA dùng float16, CPU dùng int8
+      repo: Systran/faster-whisper-small
+      revision: 536b0662742c02347bc0e980a01041f333bce120
+      path: models/faster-whisper-small
+  language: vi
+  min_confidence: 0.4     # Bỏ câu Whisper không chắc, thường là tiếng ồn
+  caption_s: 6
+  save_transcripts: false # true thì lưu văn bản vào SQLite
+  vad:                    # Có giọng người hay không; chỉ chạy khi mic bật
+    model_path: models/silero_vad.onnx
+    threshold: 0.5        # Xác suất từ mức này trở lên là có giọng
+  # Đọc môi: chỉ nhận các từ trong lip_vocab.yaml đã ghi mẫu.
+  lips:
+    reader: template      # template (3–5 mẫu mỗi từ) hoặc neural (cần tasks.py train-lips)
+    device: auto          # PyTorch: auto (mps, cuda rồi cpu), mps, cuda hoặc cpu
+    data_dir: lips
+    model_path: lip_reader.pt
+    frames: 30
+    motion_window_s: 0.1
+    motion_speed: 0.1     # Tốc độ điểm môi, lần khoảng cách hai mắt mỗi giây
+    pad_s: 0.15
+    hold_s: 0.4
+    min_s: 0.2
+    max_s: 2.5            # Cử động lâu hơn là nói cả câu, không phải một từ
+    neighbors: 3
+    band: 6               # DTW được lệch tối đa số khung này
+    tolerance: 1.4        # Xa hơn 1,4 lần khoảng cách thường gặp thì giảm tin cậy
+    min_confidence: 0.6
+
+face:
+  model_path: models/face_landmarker.task
+  download_timeout_s: 60
+  input_width: 640        # Giới hạn chiều rộng ảnh gửi vào MediaPipe
+  min_detection_confidence: 0.5
+  min_presence_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+pose:
+  focal_scale: 1.0         # Tiêu cự ước lượng = hệ số × chiều rộng ảnh gốc
+  min_eye_span_px: 32     # Khoảng cách từ điểm 33 đến 263
+  max_error_ratio: 0.12   # RMSE chiếu lại / khoảng cách hai khóe mắt ngoài
+  axis_length_cm: 4.0
+  # Hai góc đối của hộp cube3d, gốc ở mũi: sang phải ảnh, xuống dưới, vào trong đầu.
+  cube_min_cm: [-8.0, -10.5, 0.0]
+  cube_max_cm: [8.0, 9.5, 14.0]
+  show_axes: true
+
+calibration:
+  duration_s: 5
+  max_gap_s: 1.0          # Bỏ quãng bị khựng, không đếm số khung
+  path: calibration.json
+
+behavior:
+  priority: [ABSENT, DROWSY, YAWNING, LOOKING_AWAY, TALKING, FOCUSED]
+  absent_s: 3.0
+  away_s: 2.0
+  yaw_enter_deg: 25
+  yaw_exit_deg: 18
+  pitch_enter_deg: 20
+  pitch_exit_deg: 14
+  ear_close_ratio: 0.70
+  ear_open_ratio: 0.80
+  drowsy_s: 1.5
+  eye_window_s: 60
+  perclos_min_valid_s: 45
+  perclos_enter: 0.30
+  perclos_exit: 0.24
+  blink_min_s: 0.06
+  blink_max_s: 0.50
+  yawn_enter_delta: 0.38  # MAR hiện tại trừ MAR cá nhân
+  yawn_exit_delta: 0.22
+  yawn_s: 1.0
+  talk_window_s: 2.0
+  talk_std_enter: 0.06
+  talk_std_exit: 0.035
+  talk_swing_delta: 0.06  # Cần cả một nhịp mở và khép đủ rõ
+  smile_max: 0.45         # mouthSmile trung bình hai bên; cao hơn thì coi là cười, không xét nói hay ngáp
+  vote_window_s: 1.0
+  timeline_s: 60
+  confidence_floor: 0.60
+  confidence_ceiling: 0.98
+
+scoring:
+  initial: 70
+  grace_s: 3.0
+  ema_alpha: 0.65  # Hệ số cho một giây
+  rates:
+    FOCUSED: 2
+    LOOKING_AWAY: -3
+    DROWSY: -5
+    ABSENT: -4
+    TALKING: -2
+    YAWNING: -1
+    UNKNOWN: 0
+
+sensors:
+  pose_path: models/pose_landmarker_lite.task
+  hand_path: models/hand_landmarker.task
+  object_path: models/yolo11n.onnx
+  landmark_width: 512
+  landmark_confidence: 0.5
+  min_visibility: 0.50
+  pose_every_n: 3         # 10 lần/giây ở 30 FPS
+  hand_every_n: 3         # Khi thấy cổ tay hoặc bàn tay
+  hand_idle_every_n: 6    # Khi không thấy; vẫn dò thưa phòng khi pose bỏ sót cổ tay
+  object_interval_s: 0.5
+  object_ttl_s: 0.8       # Bỏ kết quả YOLO cũ hơn; phải lớn hơn object_interval_s
+  object_device: auto     # auto, coreml (Mac), cuda (NVIDIA), openvino (Intel) hoặc cpu
+  input_width: 512        # YOLO, bội số của 32
+  input_height: 320
+  object_confidence: 0.38
+  nms_iou: 0.45
+  threads: 2
+  food_classes: [banana, apple, sandwich, orange, broccoli, carrot, hot dog, pizza, donut, cake]
+
+activity:
+  colors:
+    FOCUSED: "#59E0BA"
+    DISTRACTED: "#FBC875"
+    DROWSY: "#FF707B"
+    ABSENT: "#99A4B4"
+  level_labels:
+    FOCUSED: Tập trung
+    DISTRACTED: Mất tập trung
+    DROWSY: Buồn ngủ
+    ABSENT: Vắng hoặc chưa rõ
+  priority: [SLEEPING, ABSENT, DROWSY, YAWNING, USING_PHONE, DRINKING, EATING,
+             HAND_ON_FACE, STRETCHING, TALKING, WRITING, READING, LOOKING_AWAY,
+             WORKING_SCREEN, UNKNOWN]
+  # score dùng tên mức điểm Phase 3 hoặc số điểm riêng mỗi giây.
+  entries:
+    WORKING_SCREEN: {level: FOCUSED, label: Làm việc với màn hình, score: FOCUSED, reason: Hướng mặt về màn hình và ít cử động}
+    READING: {level: FOCUSED, label: Đọc sách, score: FOCUSED, reason: Có sách và đầu cúi vừa phải}
+    WRITING: {level: FOCUSED, label: Viết, score: FOCUSED, reason: Đầu cúi và tay thấp di chuyển nhỏ đều}
+    TALKING: {level: DISTRACTED, label: Nói chuyện, score: TALKING, reason: Miệng chuyển động liên tục}
+    USING_PHONE: {level: DISTRACTED, label: Dùng điện thoại, score: -4, reason: Điện thoại gần tay hoặc mặt}
+    DRINKING: {level: DISTRACTED, label: Uống nước, score: -1, reason: Tay và cốc hoặc chai ở gần miệng}
+    EATING: {level: DISTRACTED, label: Ăn, score: -1, reason: Có dấu hiệu đưa thức ăn lên miệng và nhai}
+    HAND_ON_FACE: {level: DISTRACTED, label: Chạm tay lên mặt, score: -1, reason: Tay chạm vùng má hoặc cằm}
+    LOOKING_AWAY: {level: DISTRACTED, label: Nhìn đi chỗ khác, score: LOOKING_AWAY, reason: Đầu lệch khỏi mốc cá nhân}
+    STRETCHING: {level: DISTRACTED, label: Vươn vai, score: -1, reason: Cổ tay cao hơn vai}
+    YAWNING: {level: DROWSY, label: Ngáp, score: YAWNING, reason: Miệng mở rộng kéo dài}
+    DROWSY: {level: DROWSY, label: Buồn ngủ, score: DROWSY, reason: Độ mở mắt giảm}
+    SLEEPING: {level: DROWSY, label: Có thể đang ngủ, score: DROWSY, reason: Đầu gục thấp hơn vai và mất dấu mặt}
+    ABSENT: {level: ABSENT, label: Vắng mặt, score: ABSENT, reason: Không thấy cả mặt lẫn người}
+    UNKNOWN: {level: ABSENT, label: Chưa xác định, score: UNKNOWN, reason: Chưa đủ dấu hiệu để kết luận}
+  eyes_closed_reason: "Nhắm mắt liên tục {seconds:.1f} giây"
+  min_confidence: 0.36
+  motion_confidence: 0.78
+  sleep_s: 10
+  slump_s: 0.65
+  slump_margin: 0.025
+  stretch_s: 0.65
+  wrist_margin: 0.035
+  read_pitch_min: 8
+  read_pitch_max: 43
+  write_pitch_min: 12
+  low_hand_y: 0.62
+  writing_min_speed: 0.012
+  writing_max_speed: 0.30
+  writing_max_cv: 1.1
+  writing_window_s: 0.75
+  motion_gap_s: 0.45
+  screen_max_speed: 0.42
+  object_hand_distance: 0.045
+  phone_face_distance: 0.075
+  mouth_distance: 0.075
+  face_touch_padding: 0.012
+  touch_s: 0.4
+  contact_s: 0.18
+  chew_delta: 0.05
+  chew_release_delta: 0.025
+  chew_min_cycle_s: 0.25
+  chew_window_s: 4
+  chew_cycles: 2
+  mouth_visits: 2
+  eating_memory_s: 6
+  visit_gap_s: 0.45
+  vote_window_s: 0.65
+
+# Nhịp hàm và khẩu hình. Hiện chỉ dùng trong báo cáo đánh giá, chưa đổi nhãn nào.
+# Các ngưỡng là ước lượng ban đầu, cần chỉnh theo bản ghi có nhãn.
+mouth:
+  window_s: 3.0
+  gap_s: 0.5              # Mất mặt lâu hơn mức này thì gom lại từ đầu
+  rate_hz: 30             # Nhịp nội suy, để 15 và 30 FPS cho cùng kết quả
+  lips_closed_delta: 0.04 # MAR hiện tại trừ MAR cá nhân; thấp hơn là môi khép
+  jaw_std_min: 0.004      # Hàm dao động ít hơn mức này (phần chiều cao mặt) là đứng yên
+  rhythm_min_hz: 0.7
+  rhythm_max_hz: 6.0
+
+# tasks.py evaluate: so nhãn app báo với nhãn thật bấm bằng phím số lúc ghi.
+evaluation:
+  settle_s: 3.0           # Bỏ qua sau mỗi lần đổi nhãn: tay còn ở bàn phím, luật chưa kịp đổi
+  max_confusion: 0.10     # Mục tiêu tỉ lệ nhầm giữa Nói chuyện và Ăn

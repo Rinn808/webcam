@@ -1,0 +1,1 @@
+"""Truy cập webcam."""

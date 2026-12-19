@@ -1,0 +1,49 @@
+# Giọng nói. Ứng dụng chỉ phát tệp đã tạo sẵn; engine TTS chỉ chạy khi gõ
+# tasks.py build-voice.
+root: assets/voices
+packs: [human, gemini, neural]  # Ưu tiên từ trái sang phải, thiếu câu thì dùng giọng hệ thống
+pause_s: 0.7              # Chờ tiếng chuông phát cùng lúc
+level_dbfs: -20.0         # Âm lượng chung của mọi câu
+record_rate: 48000        # Khi thu giọng người thật
+
+engine: gemini            # Mặc định của build-voice: gemini, korva, vieneu hoặc edge
+fallback: korva           # Khi chưa có key, hết quota hoặc mất mạng; null để tắt
+engines:
+  gemini:                 # CẦN MẠNG và GEMINI_API_KEY trong .env
+    pack: gemini
+    voice: Sulafat        # Nghe thử rồi chọn: tasks.py build-voice --preview
+    model: gemini-3.8-flash-tts  # hoặc gemini-3.8-flash-lite-tts, rẻ hơn
+    # Chọn style theo tên luật (sleeping), rồi mức (light, firm, late), rồi default.
+    # Nên viết ngắn: Google lưu ý style dài làm giọng dễ bị trôi giữa các câu.
+    styles:
+      default: >-
+        Nói tiếng Việt tự nhiên như một người bạn thân, giọng ấm, nhịp vừa phải,
+        không đọc như phát thanh viên
+      light: Nhẹ nhàng, thân thiện như nhắc một người bạn thân, giọng ấm
+      firm: Dứt khoát, khẩn trương hơn, vẫn quan tâm như bạn thân
+      late: Nhỏ nhẹ, ấm áp, hơi chậm như đang nói lúc khuya
+      sleeping: Gọi bạn dậy, to rõ, dứt khoát và khẩn trương
+    preview: [Sulafat, Achird, Vindemiatrix, Callirrhoe, Despina, Algieba, Charon, Puck]
+    timeout_s: 60
+    attempts: 6           # Số lần gọi tối đa cho một câu khi bị giới hạn tốc độ
+    wait_s: 5             # Chờ trước lần thử lại đầu tiên, mỗi lần sau gấp đôi
+    max_wait_s: 60
+  korva: {pack: neural, voice: khanh_vy, speed: 1.0}  # Không cần mạng
+  vieneu: {pack: neural, voice: Mai Anh}              # Không cần mạng, speed luôn 1.0
+  edge: {pack: neural, voice: vi-VN-HoaiMyNeural}     # CẦN MẠNG
+
+preview_dir: voice_preview
+
+# Nhân bản giọng, chỉ cho vieneu. Chỉ dùng giọng của bạn hoặc người đã đồng ý,
+# không dùng giọng người nổi tiếng.
+clone:
+  sample: null            # Tệp 3-8 giây, ví dụ giong_toi.wav
+  consent: false
+
+# tasks.py build-voice --compare: phát cùng một câu bằng nhiều engine.
+compare:
+  - {engine: gemini, voice: Sulafat}
+  - {engine: korva, voice: khanh_vy}
+  - {engine: vieneu, voice: Mai Anh}
+  - {engine: edge, voice: vi-VN-HoaiMyNeural}
+  - {engine: edge, voice: vi-VN-NamMinhNeural}

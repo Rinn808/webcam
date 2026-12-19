@@ -1,0 +1,10 @@
+# ruff và mypy lấy từ .venv nên phiên bản luôn khớp requirements-dev.txt.
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: ruff và mypy
+        entry: python tasks.py lint
+        language: python  # Cho pre-commit tự tìm Python trên cả hai hệ điều hành
+        types_or: [python, pyi]
+        pass_filenames: false

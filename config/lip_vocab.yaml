@@ -1,0 +1,15 @@
+# Bộ từ cho đọc môi. Chọn từ có khẩu hình khác nhau rõ rệt; các cặp chỉ khác
+# thanh điệu hoặc khác p/b/m (ví dụ "ba" và "má") trông gần như giống nhau.
+samples: 5        # Số mẫu mỗi từ, từ 3 đến 5 cho reader template, 20 trở lên cho neural
+seconds: 2.5      # Thời gian ghi mỗi mẫu
+words:
+  - dừng          # Môi hẹp, không chụm, khép nhẹ ở cuối
+  - ba má         # Hai lần bật môi rồi mở rộng
+  - không         # Tròn môi, phồng và khép ở cuối
+  - xin chào      # Kéo ngang rồi mở rộng và tròn lại
+  - uống nước     # Chụm môi trước, sau đó mở hẹp
+  - hai           # Mở rộng rồi kéo ngang
+  - phở           # Răng chạm môi dưới
+  - vui vẻ        # Răng chạm môi hai lần, chụm rồi kéo ngang
+  - tạm biệt      # Mở rộng, khép hẳn, kéo ngang
+  - một           # Khép môi rồi tròn môi

@@ -1,0 +1,255 @@
+{
+  "clips": {
+    "absent_pause.light.1": {
+      "hash": "b70e4742fbd88c34dab37d0b78a9b394f2b51c634ff191c37dfc176589fa803b",
+      "text": "Bạn đi đâu rồi? Mình tạm dừng phiên, về thì chạy tiếp nhé."
+    },
+    "absent_pause.light.2.a": {
+      "hash": "95eee57b60b92ebd73e263c4f2ddce9fd7ded9251510e0eee89c7642ca0f8189",
+      "text": "Bạn rời khỏi bàn được"
+    },
+    "absent_pause.light.2.b": {
+      "hash": "f087a82d4d67fce777d4ac8fcb4a6f7062414e04dbd2f3766a56b155d9e767dd",
+      "text": "rồi. Mình tạm dừng, khi nào về mình chạy tiếp."
+    },
+    "absent_pause.light.3": {
+      "hash": "c616000f69f5d8c3a1df8b6b5be37340de7110f2ec9b23c6b687250cc8d2aeb8",
+      "text": "Không thấy bạn đâu nên mình tạm dừng phiên này nhé."
+    },
+    "distracted_long.firm.1": {
+      "hash": "be7ed18c32963d769d619a6c34b0b17560675dcc07718433991f04be553dd234",
+      "text": "Thôi nào, xao nhãng hơi lâu rồi đó. Tập trung lại đi."
+    },
+    "distracted_long.firm.2": {
+      "hash": "79fc502a0fe145e3652e6a309b343afd628a8b3008c0c0f538913acd065dabb8",
+      "text": "Vẫn chưa quay lại à? Làm nốt rồi nghỉ cho đã."
+    },
+    "distracted_long.firm.3.b": {
+      "hash": "e65893194ec69356a7d3cca50e5203e34397c8d7c25ada0a04f8b4d4dacf85a9",
+      "text": "rồi đấy. Vào việc thôi bạn ơi."
+    },
+    "distracted_long.late.1": {
+      "hash": "f1e9fff0a73bbb72f1bae7f2106614e814e37361cb90f9a1b3fa52e0f78530be",
+      "text": "Khuya rồi đó. Làm nốt cho xong rồi đi ngủ nhé."
+    },
+    "distracted_long.late.2": {
+      "hash": "c7632f884ec08f36beabb058dec75dba0c2b637798d42fb6edfd0fd96e2a78cc",
+      "text": "Muộn rồi, tập trung thêm chút nữa là được nghỉ thôi."
+    },
+    "distracted_long.light.1": {
+      "hash": "396cfc9187656e6f10155ede9b3920defd18a776633f630f25962b83f4000abe",
+      "text": "Ơ, đang làm dở mà. Quay lại chút nhé."
+    },
+    "distracted_long.light.2": {
+      "hash": "5ee67568bd16a14d040e62e2e42636d25cf7c97e3b4d57b6256352e226622946",
+      "text": "Nghĩ gì mà xa xăm thế? Làm tiếp thôi nào."
+    },
+    "distracted_long.light.3": {
+      "hash": "cfa160f02e5d6ad845bdf55cacc0e67ef60af6c8f332ed02d31ca68496c0298e",
+      "text": "Này, việc vẫn đang chờ bạn đấy."
+    },
+    "drowsy.firm.1": {
+      "hash": "cfede151d151ab39c5dec34690d0387f89864f1d692c831b5d8997e1e90fa1bd",
+      "text": "Bạn gật gù nãy giờ rồi đó. Đứng dậy đi lại một chút đi."
+    },
+    "drowsy.firm.2": {
+      "hash": "7e595e77216e008ded8d69d5975c19de4646016c6b421e1d312f8336c2cca34e",
+      "text": "Không ổn rồi. Nghỉ mười phút rồi làm tiếp nhé."
+    },
+    "drowsy.firm.3": {
+      "hash": "3cd05b499b1bdd9c1cf2f91de93e58901bfe5fb8ba84ea6380c0f748ff1aca34",
+      "text": "Thôi đừng cố nữa, ra ngoài hít thở một chút đi."
+    },
+    "drowsy.late.1": {
+      "hash": "ba8f84416ccf2178709184475fc6f505c5eb42d1f039fa4e1ce896a95f4e1dc4",
+      "text": "Khuya rồi đó, buồn ngủ thì đi ngủ thôi."
+    },
+    "drowsy.late.2": {
+      "hash": "7a18ba81fcf6d2008dd814bb5f97e7f84827b7092d57ba1393217721d5196aff",
+      "text": "Muộn lắm rồi, để mai làm tiếp nhé."
+    },
+    "drowsy.light.1": {
+      "hash": "d444c9a330bc52a5af9c73c007649f8a4106000a278bc08b688fdedf0d01b935",
+      "text": "Ê, mắt díp lại rồi kìa. Đứng dậy rửa mặt cái nhé."
+    },
+    "drowsy.light.2": {
+      "hash": "f03d79e5fda949550bec576b520ae4c355be66910ad1c4a12c012cd8e4129e15",
+      "text": "Buồn ngủ rồi phải không? Vươn vai một cái đi nào."
+    },
+    "drowsy.light.3": {
+      "hash": "951bd89d1859c7c9ab2e5aa5115872783fd2fdde7807843e7869eacd45053ace",
+      "text": "Đi lấy cốc nước rồi quay lại cho tỉnh nhé."
+    },
+    "eye_break_20_20_20.light.1": {
+      "hash": "971daf25fb9fedfbb8f78d6dd8a695bde862f959b318919c780a2287d7ffcf95",
+      "text": "Cho mắt nghỉ chút nào. Nhìn ra xa hai mươi giây nhé."
+    },
+    "eye_break_20_20_20.light.2.a": {
+      "hash": "89ff9adda7e990a502a22299c92aaa9d7497281376236e651c4dd3366b023f51",
+      "text": "Bạn nhìn màn hình suốt"
+    },
+    "eye_break_20_20_20.light.2.b": {
+      "hash": "5652f0673a631d4419acac773a5cf8da2e5922a7544755414dfd7675ae221d54",
+      "text": "rồi đó. Ngó ra cửa sổ một lát đi."
+    },
+    "eye_break_20_20_20.light.3": {
+      "hash": "d527d652bbf8c746fb42b665f3109fb3384bb30786842667695e629fa2c47f9c",
+      "text": "Chớp mắt vài cái rồi nhìn ra xa một chút nhé."
+    },
+    "focus_streak.late.1": {
+      "hash": "a347ca98d333404224e9061cf0037d171656577246362ab5e4d56f6119211e6f",
+      "text": "Giỏi quá! Mà khuya rồi đó, nghỉ sớm nhé."
+    },
+    "focus_streak.late.2": {
+      "hash": "1af2f400781b6011566da22db4128b314762b1d23520d651b0b53df315772ee6",
+      "text": "Tập trung tốt lắm! Muộn rồi, xong việc thì đi ngủ nha."
+    },
+    "focus_streak.light.1.a": {
+      "hash": "c8538f68f0c3330083c846df32ffb2177a729c51362faa6c0f3fc03092dc8aa7",
+      "text": "Giỏi ghê, tập trung liền"
+    },
+    "focus_streak.light.1.b": {
+      "hash": "f5260b498a8cebf853f5ecdfb8080c1548b4369179057284ecde4518f0699cb6",
+      "text": "rồi! Nghỉ một chút nhé."
+    },
+    "focus_streak.light.2": {
+      "hash": "0240dd7cd79f89dd8eafb7f5c2d88f5e49d2e56260449be3dd8c7a8659c3692b",
+      "text": "Làm tốt lắm! Đứng dậy vươn vai rồi làm tiếp nào."
+    },
+    "focus_streak.light.3.b": {
+      "hash": "49e459bf04c56247040fb38615be8c1f3a7dd05fb5d645512aa9ad2e5635823e",
+      "text": "không xao nhãng, quá đỉnh! Thư giãn chút đi."
+    },
+    "hydration.late.1": {
+      "hash": "b4a04e90d9bfacf10b48c9f12b8a513e9a9e4b6a1d99ca5024f8381c99c4fb87",
+      "text": "Uống ngụm nước ấm rồi chuẩn bị nghỉ nhé."
+    },
+    "hydration.late.2": {
+      "hash": "04a6f99233cf9d64344fdc6ba7e49522b560b667682b535b21a9409e84afee76",
+      "text": "Khuya rồi, uống chút nước thôi nha."
+    },
+    "hydration.light.1": {
+      "hash": "9387b9bdc2b5ad078aba690f88f3c366040630661b49b8bd183a0fbc0247f511",
+      "text": "Uống miếng nước đi, lâu rồi chưa thấy bạn uống đó."
+    },
+    "hydration.light.2.a": {
+      "hash": "66af889683f75a9708d16ace7259b4885c22752c0c747a7f1cc4767b678d5c72",
+      "text": "Đã"
+    },
+    "hydration.light.2.b": {
+      "hash": "6b6e0c47ed68de279a976fce122028b56ad86000146b419cb8f1dc67610d5661",
+      "text": "chưa uống nước rồi. Làm vài ngụm nhé."
+    },
+    "hydration.light.3": {
+      "hash": "a6445766fc849ba4b0acfae7baaf752e70e1e79c8f306d6d15ea1d95b2501504",
+      "text": "Khát chưa? Lấy cốc nước đi nào."
+    },
+    "minutes.1": {
+      "hash": "64a7d620f0e5a8ac521d4e1ec8abc632609ef23d9d8bc51ba9c43483fd98ff3e",
+      "text": "1 phút"
+    },
+    "minutes.120": {
+      "hash": "7d7ee5a87a22d1f9fe6a0332fba40a6daf1c0c388fc5f9dad0881d79f226d571",
+      "text": "120 phút"
+    },
+    "minutes.20": {
+      "hash": "9bdd3bdbf8810b086b524c8a45193e9b786816989944a817ea881bcdd328ddbc",
+      "text": "20 phút"
+    },
+    "minutes.25": {
+      "hash": "13a5aa8893d83f80e745d6493be0ed8d3c941c6249783a36368376bf91ba2565",
+      "text": "25 phút"
+    },
+    "minutes.3": {
+      "hash": "af238749005fb3f4e708620088f0bf144a4c615ce2eaa212a9126fd04301eeda",
+      "text": "3 phút"
+    },
+    "minutes.5": {
+      "hash": "2af8a855527bb264f738ce01e3a697b6815ab9c322b8a43f24b98a81b7a58d9c",
+      "text": "5 phút"
+    },
+    "minutes.50": {
+      "hash": "83a7f6da8d45c4378e9475398d63e3ccbe3832e548f05bfe688fa566a79c1dda",
+      "text": "50 phút"
+    },
+    "minutes.60": {
+      "hash": "4745617c3b8311e7060424549002772ce458869e6a273c578dad8543f9e77221",
+      "text": "60 phút"
+    },
+    "minutes.75": {
+      "hash": "8f393628f0deba378837440af665291614036bba0d5033e13b0d326139c39e2c",
+      "text": "75 phút"
+    },
+    "minutes.90": {
+      "hash": "d36eae70319682e30c451a4dc83445b7443aeee7e9e8d304d4326dddc38c64a4",
+      "text": "90 phút"
+    },
+    "phone_usage.firm.1": {
+      "hash": "c62b473f8b0a7c85df5ac8e90d08a5ba406a7025067a9727ee8c95fe098af4f0",
+      "text": "Vẫn cầm điện thoại à? Úp nó xuống bàn đi nhé."
+    },
+    "phone_usage.firm.2": {
+      "hash": "ccea303d151db67dc8e12330e1fedb8c561fd47bbc66efa9c30b20b8b4ca33af",
+      "text": "Thôi, cất điện thoại đi. Làm xong rồi lướt thoải mái."
+    },
+    "phone_usage.firm.3": {
+      "hash": "9756768ad0c809de123d1839a8b4135c0181fb7fc885819e18da499a6520b56f",
+      "text": "Điện thoại lâu quá rồi đó. Để nó ra xa một chút đi."
+    },
+    "phone_usage.late.1": {
+      "hash": "318073d607659d93ade29118ccec3d0de345a672e0b3f0a9219dda54dd6e2834",
+      "text": "Khuya rồi còn lướt điện thoại à? Cất đi rồi nghỉ sớm nhé."
+    },
+    "phone_usage.late.2": {
+      "hash": "4f244aaa53e72d3054bec17a82786d940c3d9d5574093a255523f80cb2d2a0bc",
+      "text": "Muộn rồi đó, bỏ điện thoại xuống cho mắt nghỉ chút nha."
+    },
+    "phone_usage.light.1": {
+      "hash": "1d6b893c06abd66a68acabba87c1a8abd49e46a97cfab2c761db769dbb8fd5e1",
+      "text": "Điện thoại để đó đã, lát nữa xem cũng được mà."
+    },
+    "phone_usage.light.2": {
+      "hash": "548be937e83555d2585bc2e300e524305ab73f2b7b8b526631dc522f13eb8b3f",
+      "text": "Lướt chút thôi nha, việc đang chờ kìa."
+    },
+    "phone_usage.light.3": {
+      "hash": "2eaa0fff95077831bda8c5d46d63a5e8a5eca26ad9459648b8f889ac3ccc91ce",
+      "text": "Ê, bỏ điện thoại xuống chút nào."
+    },
+    "sleeping.firm.1": {
+      "hash": "49cbec605e39c48ec91fc7cafe3275d2ebfb9a270fd9e8e308815a1a4b1f203c",
+      "text": "Dậy ngay nào! Mệt quá thì lên giường ngủ hẳn hoi nhé."
+    },
+    "sleeping.firm.2": {
+      "hash": "c82a7a7d92d38eb1c335287443789a6b3d2cfdcedab9ceeb53cea29ce0c13a39",
+      "text": "Vẫn còn ngủ à? Đứng dậy đi nào!"
+    },
+    "sleeping.firm.3": {
+      "hash": "533d7935ce3c99abdedd03924de970e32794d5bd3f26586d92a9bede1123eadd",
+      "text": "Dậy đi bạn ơi! Đứng lên rửa mặt ngay nào."
+    },
+    "sleeping.late.1": {
+      "hash": "590f4ac878e357762e375f70a51edfdac93b179d8fc7c21c403d6ea72d3b567e",
+      "text": "Khuya lắm rồi. Dậy đi, lên giường ngủ cho ngon."
+    },
+    "sleeping.late.2": {
+      "hash": "84fdc3470363e47c05ce3a3c3f52a118991545f16225492a5914eb74b950d407",
+      "text": "Dậy nào! Tắt máy rồi đi ngủ thôi, muộn lắm rồi."
+    },
+    "sleeping.light.1": {
+      "hash": "f893036ffc68bb271b66543c4c0010ff7194ce4c4f0b21d0d43b1148b05db322",
+      "text": "Dậy thôi, dậy thôi! Bạn ngủ gục mất rồi."
+    },
+    "sleeping.light.2": {
+      "hash": "cab0a67743f5d81608d35b4524e129a8d681c401731b999d633f74c1f4cef77a",
+      "text": "Ê, dậy đi nào! Ngủ thế này mỏi cổ lắm đó."
+    },
+    "sleeping.light.3": {
+      "hash": "72fcab1890c6f2fe3da5b3399a9ea82f565f201e5f982a8179a29b415a981af0",
+      "text": "Này, tỉnh dậy đi! Bạn vừa ngủ quên đấy."
+    }
+  },
+  "license": "Apache-2.0, huggingface.co/dogenthq/KorvaTTS",
+  "source": "korva",
+  "voice": "khanh_vy"
+}

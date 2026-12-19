@@ -1,0 +1,136 @@
+"""Ghi luồng số đo ra JSONL và đọc lại, không chứa ảnh hay video."""
+
+import json
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from ..analysis import AnalysisResult
+from ..calibration.session import Baseline
+from ..detectors.observations import Hand, ObjectBox, Pose, Scene
+from ..features.extractor import FrameFeatures
+from .labels import TrueLabel
+
+VERSION = 2  # Bản 2 thêm nhãn thật, xác suất giọng và số đo quanh miệng
+READABLE = (1, 2)
+
+
+class RecordingError(ValueError):
+    """Tệp ghi không đọc được hoặc sai định dạng."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """Đầu vào của bộ luật tại một khung; các luật cần cả cảnh và mốc cá nhân."""
+
+    now: float
+    face_present: bool
+    features: FrameFeatures | None
+    scene: Scene | None
+    baseline: Baseline | None
+    label: TrueLabel | None = None  # Người dùng bấm phím số lúc ghi
+    voice: float | None = None  # Xác suất có giọng người; None khi mic tắt
+
+
+@dataclass(frozen=True)
+class Recording:
+    """Cả phiên ghi; None đánh dấu chỗ người dùng tạm dừng."""
+
+    wall_offset: float  # Cộng với now để ra giờ epoch
+    entries: list[Entry | None]
+
+
+class Recorder:
+    """Một tệp cho mỗi lần bấm R, mỗi khung một dòng."""
+
+    def __init__(self, folder: Path, wall_offset: float) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        self.path = folder / time.strftime("%Y%m%d_%H%M%S.jsonl")
+        self._file = self.path.open("x", encoding="utf-8")
+        self._line({"version": VERSION, "wall_offset": wall_offset})
+
+    def _line(self, data: dict[str, Any] | None) -> None:
+        # default=float vì tọa độ lấy từ NumPy không phải kiểu float của Python.
+        self._file.write(json.dumps(data, default=float) + "\n")
+
+    def write(
+        self,
+        result: AnalysisResult,
+        now: float,
+        label: TrueLabel | None = None,
+        voice: float | None = None,
+    ) -> None:
+        """Chỉ ghi đầu vào; nhãn và điểm được tính lại khi phát."""
+        entry = Entry(
+            now,
+            result.face_present,
+            result.features,
+            result.scene,
+            result.baseline,
+            label,
+            None if voice is None else round(voice, 3),
+        )
+        self._line(asdict(entry))
+
+    def gap(self) -> None:
+        """Đánh dấu lúc tạm dừng để khi phát lại không nối hai đoạn."""
+        self._line(None)
+
+    def close(self) -> None:
+        """Ghi nốt bộ đệm và đóng tệp."""
+        self._file.close()
+
+
+def _tuples(value: Any) -> Any:
+    """JSON trả về list, còn các dataclass gốc dùng tuple."""
+    return tuple(map(_tuples, value)) if isinstance(value, list) else value
+
+
+def _scene(data: dict[str, Any]) -> Scene:
+    fields = {k: _tuples(v) for k, v in data.items()}
+    fields["pose"] = data["pose"] and Pose(
+        **{k: _tuples(v) for k, v in data["pose"].items()}
+    )
+    fields["hands"] = tuple(Hand(_tuples(h["points"])) for h in data["hands"])
+    fields["objects"] = tuple(
+        ObjectBox(o["label"], o["confidence"], _tuples(o["box"]))
+        for o in data["objects"]
+    )
+    return Scene(**fields)
+
+
+def _entry(data: dict[str, Any] | None) -> Entry | None:
+    if data is None:
+        return None
+    features, scene, baseline = data["features"], data["scene"], data["baseline"]
+    label, voice = data.get("label"), data.get("voice")
+    return Entry(
+        now=float(data["now"]),
+        face_present=bool(data["face_present"]),
+        features=features
+        and FrameFeatures(**{k: _tuples(v) for k, v in features.items()}),
+        scene=scene and _scene(scene),
+        baseline=baseline and Baseline(**baseline),
+        label=TrueLabel(label) if label is not None else None,
+        voice=None if voice is None else float(voice),
+    )
+
+
+def read_recording(path: Path) -> Recording:
+    """Báo rõ dòng hỏng thay vì để lỗi JSON thô."""
+    number = 1
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        header = json.loads(lines[0])
+        if header["version"] not in READABLE:
+            raise ValueError(f"chưa hỗ trợ version {header['version']}")
+        entries = []
+        for line in lines[1:]:
+            number += 1
+            entries.append(_entry(json.loads(line)))
+        return Recording(float(header["wall_offset"]), entries)
+    except OSError as exc:
+        raise RecordingError(f"Không mở được {path}: {exc.strerror}") from exc
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        raise RecordingError(f"{path.name} hỏng ở dòng {number}: {exc}") from exc

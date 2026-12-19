@@ -1,0 +1,17 @@
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.35
+onnxruntime==1.22.1
+Pillow==12.2.0
+pyobjc-framework-AVFoundation==13.1 ; sys_platform == "darwin"
+PyYAML==6.0.3
+sounddevice==0.5.6
+huggingface_hub==2.8.0
+soundfile==0.14.0
+platformdirs==4.16.0
+plyer==2.1.0
+# Trên Windows đây là bản CPU; bản CUDA lấy từ trang tải của PyTorch.
+torch==2.16.0
+mlx-whisper==0.4.3 ; sys_platform == "darwin"
+faster-whisper==1.2.1 ; sys_platform == "win32"
+pyttsx3==2.99 ; sys_platform == "win32"

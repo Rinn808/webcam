@@ -1,0 +1,7 @@
+# Điều khiển bằng khẩu hình. Đọc môi có thể nhầm nên mặc định tắt.
+# Hành động: pause, snooze, dnd, calibrate, mic (giống phím p, s, d, c, m).
+# Khi đã tạm dừng thì camera tắt, phải bấm p để chạy tiếp.
+enabled: false
+cooldown_s: 3
+commands:
+  dừng: pause
