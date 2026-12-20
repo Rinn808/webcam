@@ -126,7 +126,7 @@ class PrimaryTracker:
         pose, person = self._body(sighting)
         if not self.accompanied:
             return scene
-        others = [p for p in sighting.poses if p is not pose]
+        others = [p for p in sighting.poses if p is not pose and not self._is_me(p)]
         my_box = person.box if person else None
         boxes = [o.box for o in sighting.objects if o.label == "person"]
         hands = own_hands(
@@ -188,6 +188,12 @@ class PrimaryTracker:
             return False
         limit = min(offset(pose.nose, near), 1.0)
         return any(offset(pose.nose, f) < limit for f in self.other_faces)
+
+    def _is_me(self, pose: Pose) -> bool:
+        """Mũi nằm trong mặt người dùng đang thấy: một người bị nhận thành hai dáng."""
+        if not (self.present and self.anchor and pose.nose):
+            return False
+        return holds(self.anchor, (*pose.nose, *pose.nose))
 
     def lost_for(self, now: float) -> float:
         """Số giây từ lần cuối thấy mặt người dùng; 0 khi chưa chọn ai."""

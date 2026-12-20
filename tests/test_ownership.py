@@ -95,38 +95,50 @@ def wrists(*points: Point) -> Pose:
     return Pose(None, (None, None), (None, None), (left, right))
 
 
-def hand(x: float, y: float = 0.9) -> Hand:
-    """Cổ tay ở (x, y), lòng bàn tay và ngón ở tận góc trên bên trái."""
-    return Hand(((x, y), *((0.0, 0.0),) * 20))
+def hand(x: float) -> Hand:
+    """Cổ tay ở (x, 0,9), lòng bàn tay ở tận góc: chỉ luật theo cổ tay nhận ra."""
+    return Hand(((x, 0.9), *((0.0, 0.0),) * 20))
+
+
+def low(x: float) -> Hand:
+    """Cổ tay dưới mép ảnh, lòng bàn tay còn trong ảnh."""
+    return Hand(((x, 1.04), *((x, 0.9),) * 20))
 
 
 HIS: Box = (0.6, 0.0, 1.0, 1.0)  # Chồng lên SEAT từ 0,6 đến 0,7
 
 
 @pytest.mark.parametrize(
-    ("x", "mine", "others", "my_box", "other_boxes", "kept"),
+    ("seen", "mine", "others", "my_box", "other_boxes", "kept"),
     [
-        (0.30, wrists((0.2, 0.9)), [wrists((0.5, 0.9))], None, [], True),
-        (0.30, wrists((0.2, 0.9)), [wrists((0.38, 0.9))], SEAT, [], False),
-        (0.30, wrists((0.3, 0.8)), [wrists((0.3, 1.0))], SEAT, [], False),  # Bằng nhau
-        (0.40, None, [wrists((0.9, 0.9)), wrists((0.5, 0.9))], SEAT, [], False),
-        (0.40, wrists((0.2, 0.9)), [wrists((0.6, 0.9))], SEAT, [HIS], True),
-        (0.65, wrists((0.2, 0.9)), [], SEAT, [HIS], False),  # Trong cả hai hộp
-        (0.80, None, [], SEAT, [HIS], False),
-        (0.80, None, [], SEAT, [], False),
-        (0.40, None, [], None, [], False),  # Không có hộp
+        (hand(0.30), wrists((0.2, 0.9)), [wrists((0.5, 0.9))], None, [], True),
+        (hand(0.30), wrists((0.2, 0.9)), [wrists((0.38, 0.9))], SEAT, [], False),
+        (
+            hand(0.30),
+            wrists((0.3, 0.8)),
+            [wrists((0.3, 1.0))],
+            SEAT,
+            [],
+            False,
+        ),  # Bằng nhau
+        (hand(0.40), None, [wrists((0.9, 0.9)), wrists((0.5, 0.9))], SEAT, [], False),
+        (low(0.40), wrists((0.2, 0.9)), [wrists((0.6, 0.9))], SEAT, [HIS], True),
+        (low(0.65), wrists((0.2, 0.9)), [], SEAT, [HIS], False),  # Trong cả hai hộp
+        (low(0.80), None, [], SEAT, [HIS], False),
+        (low(0.80), None, [], SEAT, [], False),
+        (low(0.40), None, [], None, [], False),  # Không có hộp
     ],
 )
 def test_own_hands(
-    x: float,
+    seen: Hand,
     mine: Pose | None,
     others: list[Pose],
     my_box: Box | None,
     other_boxes: list[Box],
     kept: bool,
 ) -> None:
-    found = own_hands([hand(x)], mine, others, my_box, other_boxes, 0.15)
-    assert found == ((hand(x),) if kept else ())
+    found = own_hands([seen], mine, others, my_box, other_boxes, 0.15)
+    assert found == ((seen,) if kept else ())
 
 
 @pytest.mark.parametrize(
@@ -227,13 +239,24 @@ def test_strangers_box_is_not_remembered(
     assert tracker.own(Sighting(objects=(strange,), objects_at=1.5)).objects == ()
 
 
+COPY = ((0.3, 0.9), None)  # Gần HANDS[1] và CUP hơn cổ tay của body_pose(ME)
+
+
 def test_duplicate_box_does_not_claim_my_hands(tracker: PrimaryTracker) -> None:
     """Hộp thứ hai nằm gọn trong hộp của tôi không phải hộp người khác."""
     boxes = (body_box(ME), (0.40, 0.30, 0.60, 1.00))
     objects = tuple(ObjectBox("person", 0.9, b) for b in boxes)
     tracker.scan([ME, BIG], 0.1)
-    scene = tracker.own(Sighting((nose(0.5),), (hand(0.5),), objects, 1.5))
-    assert scene.hands == (hand(0.5),)
+    scene = tracker.own(Sighting((nose(0.5),), (low(0.5),), objects, 1.5))
+    assert scene.hands == (low(0.5),)
+
+
+def test_duplicate_pose_is_not_somebody_else(tracker: PrimaryTracker) -> None:
+    """Bộ nhận hai dáng báo tôi hai lần, cổ tay thứ hai sát tay tôi hơn."""
+    tracker.scan([ME, BIG], 0.1)
+    twice = (body_pose(ME), replace(body_pose(ME), nose=(0.55, 0.5), wrists=COPY))
+    assert tracker.own(Sighting(twice, HANDS[1:2])).hands == HANDS[1:2]
+    assert tracker.own(Sighting(twice, objects=(CUP,))).objects == (CUP,)
 
 
 def two_people(tracker: PrimaryTracker, *bodies: Box) -> None:

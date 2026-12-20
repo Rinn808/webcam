@@ -103,7 +103,8 @@ def own_hands(
 ) -> tuple[Hand, ...]:
     """Tay gần cổ tay trong dáng của người dùng hơn cổ tay của mọi người khác.
 
-    Không gần cổ tay nào thì phải nằm trong `my_box` và ngoài mọi `other_boxes`.
+    Không gần cổ tay nào thì lòng bàn tay phải ở trong `my_box` và ngoài mọi
+    `other_boxes`; tay để thấp hay có cổ tay dưới mép ảnh nên không xét cổ tay.
     """
 
     def is_mine(hand: Hand) -> bool:
@@ -114,7 +115,7 @@ def own_hands(
         )
         if min(me, them) <= distance:
             return me < them
-        spot = (*wrist, *wrist)
+        spot = (*hand.center, *hand.center)
         return (
             my_box is not None
             and holds(my_box, spot)
