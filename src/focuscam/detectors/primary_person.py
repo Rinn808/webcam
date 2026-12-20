@@ -8,13 +8,14 @@ from typing import TYPE_CHECKING
 from ..settings import PrimarySettings
 from ..utils.one_euro import OneEuroFilter
 from .base import Frame
-from .observations import Box, ObjectBox, Point, Pose, Scene, Sighting, face_box
+from .observations import Box, ObjectBox, Pose, Scene, Sighting, face_box
 from .ownership import (
+    Shoulders,
     area,
+    both_shoulders,
     center,
     holds,
     iou,
-    mid_shoulders,
     offset,
     overlap,
     own_person,
@@ -57,7 +58,7 @@ class PrimaryTracker:
         self._forget_body()
 
     def _forget_body(self) -> None:
-        self._shoulders: Point | None = None  # Giữa hai vai người dùng, lần cuối
+        self._shoulders: Shoulders | None = None  # Hai vai người dùng, lần cuối
         self._person: Box | None = None  # Hộp person của người dùng, lần cuối
 
     def observe(self, sighting: Sighting, now: float) -> None:
@@ -131,7 +132,7 @@ class PrimaryTracker:
         )
 
     def _body(self, sighting: Sighting) -> tuple[Pose | None, ObjectBox | None]:
-        """Dáng và hộp person của người dùng; đang thấy mặt thì nhớ lại chỗ."""
+        """Dáng và hộp person của người dùng, đồng thời nhớ lại chỗ ngồi."""
         near, seen = self.anchor, self.present
         if near is None:
             return None, None
@@ -148,12 +149,14 @@ class PrimaryTracker:
         )
         pose = None if i is None else poses[i]
         person = None if j is None else persons[j]
-        # Mất mặt thì không nhớ tiếp, nếu không chỗ ngồi trôi dần sang người khác
-        if seen and pose is not None:
-            self._shoulders = mid_shoulders(pose) or self._shoulders
-        if seen and person is not None:
+        # Có người khác mà mất mặt thì không nhớ tiếp, kẻo chỗ ngồi trôi sang họ
+        if self.accompanied and not seen:
+            return pose, person
+        if pose is not None:
+            self._shoulders = both_shoulders(pose) or self._shoulders
+        if person is not None:
             # Hai hộp cùng chứa mặt, hay hộp chứa cả mặt người khác: chưa rõ của ai
-            sure = sum(holds(b, near) for b in boxes) == 1
+            sure = not seen or sum(holds(b, near) for b in boxes) == 1
             if sure and not any(holds(person.box, f) for f in self.other_faces):
                 self._person = person.box
         return pose, person
@@ -232,10 +235,13 @@ class PrimaryTracker:
 
     def _count_people(self, boxes: list[Box]) -> int:
         """Số hộp person, bỏ hộp nằm gọn trong hộp của người dùng."""
-        held = boxes
+        user = max(boxes, key=area, default=None)
         if self.anchor is not None:
-            held = [b for b in boxes if holds(b, self.anchor)]
-        user = max(held, key=area, default=None)
+            args = (), self._cfg.min_iou
+            i = own_person(boxes, self.anchor, self._person, *args)
+            if i is None:
+                i = own_person(boxes, self.anchor, None, *args)
+            user = None if i is None else boxes[i]
         return sum(
             user is None or b is user or overlap(b, user) < CONTAINED * area(b)
             for b in boxes

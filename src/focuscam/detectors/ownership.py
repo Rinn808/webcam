@@ -5,6 +5,8 @@ from math import dist, hypot
 
 from .observations import Box, Point, Pose, Scene, Sighting
 
+Shoulders = tuple[Point, Point]
+
 
 def area(box: Box) -> float:
     """Diện tích, bằng 0 khi hộp rỗng."""
@@ -41,27 +43,27 @@ def offset(point: Point, face: Box) -> float:
     )
 
 
-def mid_shoulders(pose: Pose) -> Point | None:
-    """Điểm giữa hai vai, None khi khuất một vai."""
+def both_shoulders(pose: Pose) -> Shoulders | None:
+    """Hai vai, None khi khuất một vai."""
     left, right = pose.shoulders
-    if left is None or right is None:
-        return None
-    return (left[0] + right[0]) / 2, (left[1] + right[1]) / 2
+    return None if left is None or right is None else (left, right)
 
 
-def own_pose(poses: Sequence[Pose], near: Box, shoulders: Point | None) -> int | None:
+def own_pose(
+    poses: Sequence[Pose], near: Box, shoulders: Shoulders | None
+) -> int | None:
     """Dáng có vai gần `shoulders` nhất; không có `shoulders` thì xét mũi và mặt."""
     gaps: dict[int, float] = {}
     for i, pose in enumerate(poses):
         if shoulders is None:
             if pose.nose and (gap := offset(pose.nose, near)) <= 1:
                 gaps[i] = gap
-            continue
-        left, right = pose.shoulders
-        middle = mid_shoulders(pose)
-        if left and right and middle:
-            gap = dist(middle, shoulders)
-            if gap <= dist(left, right):
+        elif pair := both_shoulders(pose):
+            gap = dist(
+                center((*pair[0], *pair[1])), center((*shoulders[0], *shoulders[1]))
+            )
+            # Vai hẹp hơn mới là ngưỡng: người ngồi sát mà to hơn vẫn ở ngoài
+            if gap <= min(dist(*pair), dist(*shoulders)):
                 gaps[i] = gap
     return min(gaps, key=lambda i: gaps[i], default=None)
 

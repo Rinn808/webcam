@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 ME: Box = (0.40, 0.30, 0.60, 0.70)
 BIG: Box = (0.65, 0.10, 1.00, 0.80)
 FAR: Box = (0.05, 0.30, 0.25, 0.70)
+ME_SMALL: Box = (0.36, 0.31, 0.48, 0.59)
+VISITOR: Box = (0.04, 0.31, 0.16, 0.59)
+HUGE: Box = (0.588, 0.07, 0.918, 0.83)
+# Mặt to gấp 1,3 đến 1,6 lần ME_SMALL, hai vai sát nhau mà không chồng lên nhau
+NEIGHBOURS = [
+    (0.662, 0.27, 0.818, 0.63),
+    (0.68, 0.24, 0.86, 0.66),
+    (0.69, 0.23, 0.882, 0.67),
+]
 
 
 @pytest.fixture
@@ -84,6 +93,72 @@ def test_visitor_comes_while_turned_away(desk: Desk) -> None:
     assert desk.tracker.accompanied
     desk.world.leave("me")
     assert set(labels(desk.run(10))[5 * FPS :]) == {"ABSENT"}
+
+
+@pytest.fixture
+def small_desk(desk: Desk) -> Desk:
+    """Người dùng ngồi xa camera hơn, đủ chỗ cho người to hơn ngồi sát bên."""
+    desk.world.leave("me")
+    desk.run(4)
+    desk.world.enter("me", ME_SMALL)
+    desk.run(2)
+    assert desk.tracker.anchor == pytest.approx(ME_SMALL)
+    return desk
+
+
+@pytest.mark.parametrize("before", [True, False])
+@pytest.mark.parametrize("neighbour", NEIGHBOURS)
+def test_absent_beside_hidden_face(
+    small_desk: Desk, neighbour: Box, before: bool
+) -> None:
+    """Người ngồi sát, vai rộng hơn, cúi xem điện thoại trước hoặc sau khi tôi đi."""
+    desk = small_desk
+    desk.world.enter("near", neighbour)
+    desk.run(2)
+    if before:
+        del desk.world.people["near"]
+        assert labels(desk.run(2))[-1] == "WORKING_SCREEN"
+    desk.world.leave("me")
+    seen = labels(desk.run(5))
+    if not before:
+        del desk.world.people["near"]
+    seen += labels(desk.run(20))
+    first = seen.index("ABSENT")
+    assert 3 <= first / FPS <= 4.5
+    assert set(seen[first:]) == {"ABSENT"}
+
+
+def test_overlapping_neighbour_is_not_adopted(small_desk: Desk) -> None:
+    """Hộp người ngồi lấn trước camera che 81% hộp của tôi: vẫn là hai người."""
+    desk = small_desk
+    desk.world.enter("huge", HUGE)
+    desk.run(2)
+    del desk.world.people["huge"]
+    assert labels(desk.run(2))[-1] == "WORKING_SCREEN"
+    assert desk.tracker.accompanied
+    desk.world.leave("me")
+    seen = labels(desk.run(20))
+    desk.world.people["huge"] = HUGE
+    back = desk.run(10)
+    assert not any(r.face_present for r in back)
+    seen += labels(back)
+    first = seen.index("ABSENT")
+    assert 3 <= first / FPS <= 4.5
+    assert set(seen[first:]) == {"ABSENT"}
+
+
+def test_turned_away_and_shifted_before_visitor(small_desk: Desk) -> None:
+    """Một mình quay đi, nhích dần 0,30 khung, rồi có người vào phía bên kia."""
+    desk = small_desk
+    del desk.world.people["me"]
+    x1, y1, x2, y2 = ME_SMALL
+    for i in range(1, 11):
+        desk.world.bodies["me"] = (x1 + 0.03 * i, y1, x2 + 0.03 * i, y2)
+        desk.run(1)
+    desk.world.enter("visitor", VISITOR)
+    seen = labels(desk.run(12))
+    assert desk.tracker.accompanied
+    assert "ABSENT" not in seen
 
 
 def test_recalibrate_with_two_people(desk: Desk) -> None:

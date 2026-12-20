@@ -108,8 +108,8 @@ def _detection(box: Box) -> FaceDetection:
 
 
 def body_pose(face: Box) -> Pose:
-    """Ngồi thẳng, vai rộng gấp đôi mặt, hai tay để thấp."""
-    (x1, y1, x2, y2), w = face, face[2] - face[0]
+    """Ngồi thẳng, vai rộng 2,3 lần mặt, hai tay để thấp."""
+    (x1, y1, x2, y2), w = face, 1.15 * (face[2] - face[0])
     x, shoulder = (x1 + x2) / 2, y2 + 0.3 * (y2 - y1)
     return Pose(
         (x, (y1 + y2) / 2),
@@ -120,8 +120,8 @@ def body_pose(face: Box) -> Pose:
 
 
 def body_box(face: Box) -> Box:
-    """Hộp person từ đỉnh đầu tới cạnh dưới ảnh, rộng gấp ba mặt."""
-    (x1, y1, x2, _), w = face, face[2] - face[0]
+    """Hộp person từ đỉnh đầu tới cạnh dưới ảnh, rộng 2,6 lần mặt."""
+    (x1, y1, x2, _), w = face, 0.8 * (face[2] - face[0])
     return max(x1 - w, 0.0), y1, min(x2 + w, 1.0), 1.0
 
 
