@@ -9,7 +9,7 @@ from ..features.geometry import Points
 from ..features.mouth import LIPS
 from ..utils.profiler import PROFILER
 from .base import Detector, Frame
-from .observations import Hand, ObjectBox, Pose, Scene, face_box
+from .observations import Hand, ObjectBox, Pose, Scene, Sighting, face_box
 
 
 def with_face(scene: Scene, points: Points, width: int, height: int) -> Scene:
@@ -46,12 +46,15 @@ class SceneDetector:
     def reset(self) -> None:
         """Loại cả kết quả đang chạy dở trước khi tạm dừng."""
         self._index = 0
-        self._scene = Scene()
+        self._scene = Sighting()
         self._submitted: int | None = None
         self._ready: int | None = None
         self._last_objects: tuple[ObjectBox, ...] = ()
 
-    def _poll(self, frame: Frame, ms: int) -> tuple[ObjectBox, ...]:
+    def _poll(
+        self, frame: Frame, ms: int
+    ) -> tuple[tuple[ObjectBox, ...], float | None]:
+        """Vật còn hạn và mốc ảnh của lượt YOLO đó, hết hạn thì ((), None)."""
         if self._pending is not None and self._pending.done():
             if self._submitted is not None:
                 self._last_objects = self._pending.result() or ()
@@ -64,29 +67,30 @@ class SceneDetector:
             self._pending = self._worker.submit(self._objects, frame.copy(), ms)
         ttl = self.cfg.object_ttl_s * 1000 * self.scale
         if self._ready is None or ms - self._ready > ttl:
-            return ()
-        return self._last_objects
+            return (), None
+        return self._last_objects, self._ready / 1000
 
     def _objects(self, frame: Frame, ms: int) -> tuple[ObjectBox, ...] | None:
         with PROFILER.stage("yolo"):
             return self.objects.detect(frame, ms)
 
-    def detect(self, frame: Frame, timestamp_ms: int) -> Scene:
+    def detect(self, frame: Frame, timestamp_ms: int) -> Sighting:
         """Dùng mốc thời gian chụp ảnh cho cả nhận diện và kiểm tra tuổi dữ liệu."""
         scene = self._scene
-        objects = self._poll(frame, timestamp_ms)
+        objects, objects_at = self._poll(frame, timestamp_ms)
         if self._index % (self.cfg.pose_every_n * self.scale) == 0:
             with PROFILER.stage("pose"):
-                scene = replace(scene, pose=self.pose.detect(frame, timestamp_ms))
+                pose = self.pose.detect(frame, timestamp_ms)
+            scene = replace(scene, poses=() if pose is None else (pose,))
         # Không chỉ xét tay gần mặt: WRITING và USING_PHONE cần cả tay để thấp.
-        active = scene.hands or (scene.pose is not None and any(scene.pose.wrists))
+        active = scene.hands or any(any(pose.wrists) for pose in scene.poses)
         every = self.cfg.hand_every_n if active else self.cfg.hand_idle_every_n
         if (self._index + 1) % (every * self.scale) == 0:
             with PROFILER.stage("hands"):
                 hands = self.hand.detect(frame, timestamp_ms) or ()
             scene = replace(scene, hands=hands, hands_at=timestamp_ms / 1000)
         self._index += 1
-        self._scene = replace(scene, objects=objects)
+        self._scene = replace(scene, objects=objects, objects_at=objects_at)
         return self._scene
 
     def close(self) -> None:

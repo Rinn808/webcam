@@ -1,19 +1,46 @@
-"""Cảnh giả dùng chung: những người đang có mặt và bộ nhận mặt đọc pixel thật."""
+"""Cảnh giả dùng chung: những người đang có mặt và các bộ nhận diện đọc cảnh đó."""
+
+from collections.abc import Callable
+from concurrent.futures import Executor, Future
+from unittest.mock import Mock
 
 import numpy as np
 
+from focuscam.analysis import AnalysisResult, FaceAnalysis
+from focuscam.behavior.monitor import BehaviorMonitor
+from focuscam.calibration.session import Calibrator
 from focuscam.detectors.face import FaceDetection
-from focuscam.detectors.observations import Box
+from focuscam.detectors.observations import Box, Hand, ObjectBox, Pose
+from focuscam.detectors.primary_person import PrimaryFaceDetector, PrimaryTracker
+from focuscam.detectors.scene import SceneDetector
+from focuscam.features.extractor import FrameFeatures
+from focuscam.settings import Settings
 
 WIDTH, HEIGHT = 720 * 16 // 9, 720
 FACE = 255
+FPS = 30
 
 
 class World:
-    """Những người đang có mặt, theo tên và hộp chuẩn hóa."""
+    """Mặt và thân những người đang có mặt, theo tên và hộp mặt chuẩn hóa.
+
+    Ai quay đi thì xóa khỏi `people` mà vẫn còn trong `bodies`.
+    """
 
     def __init__(self) -> None:
         self.people: dict[str, Box] = {}
+        self.bodies: dict[str, Box] = {}
+        self.hands: tuple[Hand, ...] = ()
+        self.objects: tuple[ObjectBox, ...] = ()  # Ngoài các hộp person
+
+    def enter(self, name: str, face: Box) -> None:
+        """Vào khung với cả mặt và thân."""
+        self.people[name] = self.bodies[name] = face
+
+    def leave(self, name: str) -> None:
+        """Ra khỏi khung."""
+        self.people.pop(name, None)
+        del self.bodies[name]
 
     def frame(self) -> np.ndarray:
         """Ảnh 720×1280 nền 0, vùng mặt của người đang có mặt là 255."""
@@ -78,3 +105,91 @@ def _detection(box: Box) -> FaceDetection:
         [[box[0] * WIDTH, box[1] * HEIGHT], [box[2] * WIDTH, box[3] * HEIGHT]]
     )
     return FaceDetection(corners, None, None, None)
+
+
+def body_pose(face: Box) -> Pose:
+    """Ngồi thẳng, vai rộng gấp đôi mặt, hai tay để thấp."""
+    (x1, y1, x2, y2), w = face, face[2] - face[0]
+    x, shoulder = (x1 + x2) / 2, y2 + 0.3 * (y2 - y1)
+    return Pose(
+        (x, (y1 + y2) / 2),
+        ((x - w, shoulder), (x + w, shoulder)),
+        (None, None),
+        ((x - w, 0.98), (x + w, 0.98)),
+    )
+
+
+def body_box(face: Box) -> Box:
+    """Hộp person từ đỉnh đầu tới cạnh dưới ảnh, rộng gấp ba mặt."""
+    (x1, y1, x2, _), w = face, face[2] - face[0]
+    return max(x1 - w, 0.0), y1, min(x2 + w, 1.0), 1.0
+
+
+class Inline(Executor):
+    """Chạy YOLO giả ngay khi giao việc để kết quả không phụ thuộc luồng."""
+
+    def submit(self, fn, /, *args, **kwargs) -> Future:
+        """Trả kết quả đã xong."""
+        future: Future = Future()
+        future.set_result(fn(*args, **kwargs))
+        return future
+
+
+def scene_for(world: World, config: Settings) -> SceneDetector:
+    """SceneDetector thật; dáng chỉ thấy một người, như PoseDetector."""
+
+    def reads(value: Callable[[], object]) -> Mock:
+        return Mock(**{"detect.side_effect": lambda *_: value()})
+
+    return SceneDetector(
+        config.sensors,
+        reads(lambda: next(map(body_pose, world.bodies.values()), None)),
+        reads(lambda: world.hands),
+        reads(
+            lambda: (
+                *(ObjectBox("person", 0.9, body_box(f)) for f in world.bodies.values()),
+                *world.objects,
+            )
+        ),
+        Inline(),
+    )
+
+
+class Desk:
+    """Luồng phân tích thật trên cảnh giả, 30 khung mỗi giây."""
+
+    def __init__(
+        self,
+        config: Settings,
+        features: FrameFeatures,
+        monitor: BehaviorMonitor | None = None,
+    ) -> None:
+        self.world = World()
+        cfg = config.primary_person
+        self.tracker = PrimaryTracker(cfg, config.behavior.absent_s)
+        self.analysis = FaceAnalysis(
+            PrimaryFaceDetector(
+                FakeFace(self.world),
+                FakeFace(self.world, cfg.max_faces),
+                self.tracker,
+                cfg,
+            ),
+            Mock(**{"extract.side_effect": lambda face, *_: face and features}),
+            Calibrator(config.calibration),
+            None,
+            False,
+            monitor=monitor,
+            scene_detector=scene_for(self.world, config),
+            tracker=self.tracker,
+        )
+        self._frames = 0
+
+    def run(self, seconds: float) -> list[AnalysisResult]:
+        """Kết quả từng khung trong quãng này."""
+        results = []
+        for _ in range(round(seconds * FPS)):
+            results.append(
+                self.analysis.process(self.world.frame(), self._frames / FPS)
+            )
+            self._frames += 1
+        return results

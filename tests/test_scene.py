@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from focuscam.detectors.observations import ObjectBox, Pose, Scene
+from focuscam.detectors.observations import ObjectBox, Pose, Scene, Sighting
 from focuscam.detectors.scene import SceneDetector, with_face
 from focuscam.settings import Settings
 
@@ -30,13 +30,15 @@ def test_sampling_and_expiry(config: Settings) -> None:
     sensor = SceneDetector(cfg, pose, hand, objects, worker)
     frame = np.zeros((40, 40, 3), dtype=np.uint8)
     item = ObjectBox("book", 0.8, (0.0, 0.0, 1.0, 1.0))
-    sensor.detect(frame, 0)
+    assert sensor.detect(frame, 0) == Sighting()
     pending.set_result((item,))
-    assert sensor.detect(frame, 30).objects == (item,)
+    seen = sensor.detect(frame, 30)
+    assert seen.objects == (item,) and seen.objects_at == 0  # Mốc ảnh đã gửi đi
     assert worker.submit.call_count == 1
     future = Future()
     worker.submit.return_value = future
-    assert sensor.detect(frame, 201).objects == ()
+    expired = sensor.detect(frame, 201)
+    assert expired.objects == () and expired.objects_at is None
     for i in range(3, 7):
         sensor.detect(frame, 200 + i * 20)
     assert worker.submit.call_count == 2
@@ -69,12 +71,14 @@ def test_hands_run_only_when_useful(
     """24 khung với nhịp 3 và 6."""
     cfg = replace(config.sensors, pose_every_n=3, hand_every_n=3, hand_idle_every_n=6)
     pose, hand = Mock(), Mock()
-    pose.detect.return_value = Pose(None, (None, None), (None, None), (None, wrist))
+    body = Pose(None, (None, None), (None, None), (None, wrist))
+    pose.detect.return_value = body
     hand.detect.return_value = hands
     sensor = SceneDetector(cfg, pose, hand, Mock(), Mock())
     sensor.scale = scale
     for i in range(24):
-        sensor.detect(np.zeros((4, 4, 3), dtype=np.uint8), i * 33)
+        seen = sensor.detect(np.zeros((4, 4, 3), dtype=np.uint8), i * 33)
+    assert seen.poses == (body,) and seen.hands == hands
     assert (pose.detect.call_count, hand.detect.call_count) == (poses, runs)
 
 

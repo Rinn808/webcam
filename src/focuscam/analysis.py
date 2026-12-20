@@ -10,7 +10,9 @@ from .behavior.monitor import BehaviorMonitor, FocusStatus
 from .calibration.session import Baseline, Calibrator
 from .calibration.storage import CalibrationStore
 from .detectors.base import Detector, Frame
-from .detectors.observations import Scene
+from .detectors.observations import Scene, Sighting
+from .detectors.ownership import whole_scene
+from .detectors.primary_person import PrimaryTracker
 from .detectors.scene import SceneDetector, with_face
 from .features.extractor import FeatureExtractor, FrameFeatures
 from .lipread.features import LipVector, lip_vector
@@ -51,15 +53,23 @@ class FaceAnalysis:
     save_failed: bool = False
     monitor: BehaviorMonitor | None = None
     scene_detector: SceneDetector | None = None
+    tracker: PrimaryTracker | None = None  # None: coi mọi thứ là của người dùng
 
     def process(self, frame: Frame, now: float) -> AnalysisResult:
         """Phân tích ảnh và ghi mốc một lần sau mỗi đợt hiệu chuẩn."""
         ms = int(now * 1000)
-        scene = (
-            self.scene_detector.detect(frame, ms) if self.scene_detector else Scene()
+        sighting = (
+            self.scene_detector.detect(frame, ms) if self.scene_detector else Sighting()
         )
+        if self.tracker is not None:
+            self.tracker.observe(sighting, ms / 1000)
         with PROFILER.stage("face"):
             face = self.detector.detect(frame, ms)
+        if self.tracker is None:
+            scene = whole_scene(sighting)
+        else:
+            scene = self.tracker.own(sighting)
+            self._restart_if_lost(self.tracker, ms / 1000)
         height, width = frame.shape[:2]
         if face is not None and self.scene_detector is not None:
             scene = with_face(scene, face.points, width, height)
@@ -88,6 +98,13 @@ class FaceAnalysis:
             self.calibration.facing,
         )
 
+    def _restart_if_lost(self, tracker: PrimaryTracker, now: float) -> None:
+        """Mất người đang lấy mốc quá lâu thì chọn lại người và lấy mốc từ đầu."""
+        waiting = self.calibration.baseline is None
+        if waiting and tracker.lost_for(now) >= tracker.absent_s:
+            tracker.restart()
+            self.calibration.restart()
+
     def _save(self, baseline: Baseline) -> None:
         if self.store is None:
             return
@@ -104,6 +121,8 @@ class FaceAnalysis:
             self.monitor.interrupt()
         if key in ("c", "p") and self.scene_detector is not None:
             self.scene_detector.reset()
+        if key in ("c", "p") and self.tracker is not None:
+            self.tracker.restart()
         if key == "c":
             self.calibration.restart()
             self.save_failed = False

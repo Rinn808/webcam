@@ -1,0 +1,168 @@
+"""Dáng và hộp person nào là của người dùng."""
+
+import pytest
+from world import body_box, body_pose
+
+from focuscam.detectors.observations import (
+    Box,
+    Hand,
+    ObjectBox,
+    Point,
+    Pose,
+    Scene,
+    Sighting,
+)
+from focuscam.detectors.ownership import own_person, own_pose
+from focuscam.detectors.primary_person import PrimaryTracker
+from focuscam.settings import Settings
+
+ME: Box = (0.40, 0.30, 0.60, 0.70)
+BIG: Box = (0.65, 0.10, 1.00, 0.80)
+FAR: Box = (0.05, 0.30, 0.25, 0.70)
+HANDS = tuple(Hand(((x, 0.9),) * 21) for x in (0.1, 0.3, 0.6, 0.9))
+CUP = ObjectBox("cup", 0.6, (0.1, 0.8, 0.2, 0.9))
+
+
+def nose(x: float, y: float = 0.5) -> Pose:
+    return Pose((x, y), (None, None), (None, None), (None, None))
+
+
+def torso(x: float, width: float = 0.3) -> Pose:
+    """Dáng quay lưng: chỉ thấy hai vai, điểm giữa ở x."""
+    pair = ((x - width / 2, 0.8), (x + width / 2, 0.8))
+    return Pose(None, pair, (None, None), (None, None))
+
+
+@pytest.mark.parametrize(
+    ("poses", "shoulders", "expected"),
+    [
+        ([nose(0.69), nose(0.52)], None, 1),  # Mũi gần tâm mặt nhất
+        ([nose(0.69)], None, 0),  # Lệch 0,95 bề rộng mặt
+        ([nose(0.71)], None, None),  # Quá một bề rộng mặt
+        ([nose(0.5, 0.91)], None, None),  # Quá một chiều cao mặt
+        ([torso(0.5)], None, None),  # Không thấy mũi
+        ([torso(0.75), torso(0.55)], (0.5, 0.8), 1),  # Vai gần chỗ cũ nhất
+        ([torso(0.79)], (0.5, 0.8), 0),
+        ([torso(0.81)], (0.5, 0.8), None),  # Quá một bề rộng vai
+        ([nose(0.5)], (0.5, 0.8), None),  # Thiếu vai
+        ([], None, None),
+    ],
+)
+def test_own_pose(
+    poses: list[Pose], shoulders: Point | None, expected: int | None
+) -> None:
+    assert own_pose(poses, ME, shoulders) == expected
+
+
+SEAT: Box = (0.3, 0.2, 0.7, 1.0)
+
+
+@pytest.mark.parametrize(
+    ("boxes", "last", "others", "expected"),
+    [
+        ([(0.45, 0.4, 0.55, 0.6), SEAT], None, (), 1),  # Lớn nhất chứa tâm mặt
+        ([(0.6, 0.0, 1.0, 1.0)], None, (), None),  # Không chứa tâm mặt
+        ([(0.5, 0.2, 0.9, 1.0), (0.35, 0.2, 0.75, 1.0)], SEAT, (), 1),  # IoU cao nhất
+        ([(0.6, 0.2, 1.0, 1.0)], SEAT, (), None),  # IoU 1/7
+        ([SEAT], SEAT, (BIG,), 0),  # Mặt người khác ở ngoài hộp
+        ([SEAT], SEAT, ((0.6, 0.3, 0.7, 0.5),), None),  # Hộp của người lạ
+        ([SEAT], None, ((0.6, 0.3, 0.7, 0.5),), None),
+        ([], SEAT, (), None),
+    ],
+)
+def test_own_person(
+    boxes: list[Box], last: Box | None, others: tuple[Box, ...], expected: int | None
+) -> None:
+    assert own_person(boxes, ME, last, others, 0.3) == expected
+
+
+@pytest.fixture
+def tracker(config: Settings) -> PrimaryTracker:
+    """Đã chọn ME ở giây 0, cờ tắt."""
+    tracker = PrimaryTracker(config.primary_person, config.behavior.absent_s)
+    tracker.scan([ME], 0.0)
+    return tracker
+
+
+def sighting(*bodies: Box) -> Sighting:
+    """Dáng và hộp person của từng người, bốn bàn tay và một cái cốc."""
+    boxes = (ObjectBox("person", 0.9, body_box(b)) for b in bodies)
+    return Sighting(tuple(map(body_pose, bodies)), HANDS, (*boxes, CUP), 1.5, 1.0)
+
+
+@pytest.mark.parametrize("bodies", [(), (ME,), (BIG, FAR)])
+def test_alone_scene_is_identical(
+    tracker: PrimaryTracker, bodies: tuple[Box, ...]
+) -> None:
+    raw = sighting(*bodies)
+    expected = Scene(
+        pose=raw.poses[0] if raw.poses else None,
+        hands=HANDS,
+        objects=raw.objects,
+        hands_at=1.5,
+    )
+    assert tracker.own(raw) == expected  # Đang thấy mặt
+    tracker.follow(None, 0.1)
+    assert tracker.own(raw) == expected  # Mất mặt
+
+
+def test_own_scene_with_company(tracker: PrimaryTracker) -> None:
+    mine = ObjectBox("person", 0.9, body_box(ME))
+    tracker.own(sighting(ME))
+    tracker.scan([ME, BIG], 0.1)
+    # BIG to hơn và hộp của họ chứa cả tâm mặt ME, nhưng không được ghi đè trí nhớ
+    assert tracker.own(sighting(BIG, ME)).pose == body_pose(ME)
+    tracker.scan([BIG], 0.2)
+    turned = tracker.own(sighting(BIG, ME))
+    assert turned == Scene(body_pose(ME), HANDS, (mine, CUP), hands_at=1.5)
+    only_box = Sighting((body_pose(BIG),), HANDS, (mine,), 1.5, 1.0)
+    assert tracker.own(only_box) == Scene(objects=(mine,), hands_at=1.5)
+    gone = tracker.own(sighting(BIG))
+    assert gone == Scene(objects=(CUP,), hands_at=1.5)
+
+
+def test_new_seat_forgets_the_old_body(tracker: PrimaryTracker) -> None:
+    tracker.own(sighting(ME))
+    tracker.scan([FAR], 1.0)  # Một mình đổi chỗ, chưa kịp thấy thân ở chỗ mới
+    tracker.scan([FAR, BIG], 1.1)
+    tracker.scan([BIG], 1.2)
+    assert tracker.own(sighting(ME)) == Scene(objects=(CUP,), hands_at=1.5)
+    assert tracker.own(sighting(FAR)).pose == body_pose(FAR)
+
+
+def test_nobody_chosen_owns_nothing(tracker: PrimaryTracker) -> None:
+    tracker.restart()
+    tracker.accompanied = True
+    assert tracker.own(sighting(BIG)) == Scene(objects=(CUP,), hands_at=1.5)
+
+
+@pytest.mark.parametrize("faces", [[ME, BIG], [ME]])
+def test_strangers_box_is_not_remembered(
+    tracker: PrimaryTracker, faces: list[Box]
+) -> None:
+    """Hộp người lạ to hơn chứa tâm mặt ME, dù mặt họ có được thấy hay không."""
+    mine = ObjectBox("person", 0.9, (0.38, 0.3, 0.62, 1.0))
+    strange = ObjectBox("person", 0.9, (0.48, 0.0, 1.0, 1.0))
+    tracker.own(Sighting(objects=(mine,), objects_at=0.0))
+    for t in (0.5, 1.0):
+        both = Sighting(objects=(mine, strange), objects_at=t)
+        tracker.observe(both, t)
+        tracker.scan(faces, t)
+        tracker.own(both)
+    assert tracker.accompanied
+    tracker.scan([], 1.5)
+    assert tracker.own(both).objects == (mine,)
+    assert tracker.own(Sighting(objects=(strange,), objects_at=1.5)).objects == ()
+
+
+def test_seat_is_remembered_while_alone(tracker: PrimaryTracker) -> None:
+    """Cờ lên sau khi mất mặt; thân nhích dần không kéo chỗ ngồi đi theo."""
+    tracker.own(sighting(ME))
+    tracker.follow(None, 0.1)
+    for t in (0.5, 1.0):
+        boxes = tuple(ObjectBox("person", 0.9, body_box(b)) for b in (ME, FAR))
+        tracker.observe(Sighting(objects=boxes, objects_at=t), t)
+    assert tracker.accompanied
+    near, gone = torso(0.7), torso(0.85)
+    assert tracker.own(Sighting(poses=(near,), hands=HANDS)) == Scene(near, HANDS)
+    assert tracker.own(Sighting(poses=(gone,), hands=HANDS)) == Scene()

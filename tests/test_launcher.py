@@ -52,5 +52,22 @@ def test_main_wires_analysis(monkeypatch: pytest.MonkeyPatch, check: bool) -> No
     assert app.snapshots is None
     assert app.analysis.calibration.progress == 0
     assert app.analysis.scene_detector is not None
+    assert app.analysis.tracker is app.analysis.detector._tracker
     app.analysis.close()
     app.analysis.scene_detector.close.assert_called_once()
+
+
+def test_failed_second_face_model_closes_the_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bộ quét không mở được thì bộ bám đã mở phải được đóng."""
+    monkeypatch.syspath_prepend(str(ROOT))
+    import main
+    from src.focuscam.detectors import face
+
+    follower = Mock()
+    broken = Mock(side_effect=[follower, main.ModelError("hỏng")])
+    monkeypatch.setattr(face, "FaceDetector", broken)
+    with pytest.raises(main.ModelError):
+        main._analysis(main.load_settings(), True, Mock())
+    follower.close.assert_called_once()

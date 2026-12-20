@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from world import Desk
 
 from focuscam.analysis import FaceAnalysis
 from focuscam.calibration.session import Baseline, Calibrator
@@ -126,3 +127,20 @@ def test_storage_failure_does_not_stop_preview() -> None:
         result = analysis.process(frame, t)
     assert result.save_failed and result.baseline is not None
     store.save.assert_called_once()
+
+
+def test_lost_during_calibration() -> None:
+    """Người đang lấy mốc bỏ đi: quá absent_s thì lấy mốc lại với người còn lại."""
+    me, big = (0.40, 0.30, 0.60, 0.70), (0.65, 0.10, 1.00, 0.80)
+    desk = Desk(load_settings(), sample(2))
+    desk.world.enter("me", me)
+    desk.run(1)
+    desk.world.enter("big", big)
+    assert desk.run(1)[-1].progress == pytest.approx(0.4, abs=0.01)
+    desk.world.leave("me")
+    waiting = desk.run(2.9)
+    assert waiting[-1].progress == pytest.approx(0.4, abs=0.01)
+    assert desk.tracker.anchor == pytest.approx(me)
+    assert min(r.progress for r in desk.run(0.2)) == 0
+    desk.run(0.2)
+    assert desk.tracker.anchor == pytest.approx(big)

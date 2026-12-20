@@ -22,6 +22,7 @@ from src.focuscam.calibration.storage import CalibrationStore
 from src.focuscam.camera.latest import LatestCamera
 from src.focuscam.camera.stream import CameraError, CameraStream
 from src.focuscam.clock import Clock, MonotonicClock
+from src.focuscam.detectors.primary_person import PrimaryFaceDetector, PrimaryTracker
 from src.focuscam.detectors.scene import build_scene
 from src.focuscam.features.extractor import FeatureExtractor
 from src.focuscam.fps import FPSCounter
@@ -56,18 +57,23 @@ def _analysis(config: Settings, check: bool, monitor: BehaviorMonitor) -> FaceAn
     from src.focuscam.detectors.face import FaceDetector
 
     with ExitStack() as cleanup:
-        face = FaceDetector(config.face)
-        cleanup.callback(face.close)
+        primary = config.primary_person
+        follower = FaceDetector(config.face)
+        cleanup.callback(follower.close)
+        scanner = FaceDetector(config.face, primary.max_faces)
+        cleanup.callback(scanner.close)
+        tracker = PrimaryTracker(primary, config.behavior.absent_s)
         scene = build_scene(config.sensors)
         cleanup.callback(scene.close)
         pipeline = FaceAnalysis(
-            detector=face,
+            detector=PrimaryFaceDetector(follower, scanner, tracker, primary),
             extractor=FeatureExtractor(config.pose),
             calibration=Calibrator(config.calibration),
             store=None if check else CalibrationStore(config.calibration.path),
             show_axes=config.pose.show_axes,
             monitor=monitor,
             scene_detector=scene,
+            tracker=tracker,
         )
         cleanup.pop_all()
         return pipeline
