@@ -220,3 +220,14 @@ def test_without_tracker_nothing_is_filtered(desk: Desk) -> None:
     scene = desk.run(1)[-1].scene
     assert scene.pose == body_pose(ME)
     assert [o.box for o in scene.objects] == [body_box(ME), body_box(BIG)]
+
+
+def test_analysis_passes_the_flag(desk: Desk) -> None:
+    """Sau mỗi khung, cờ của bộ cảnh bằng `accompanied` mà khung sau sẽ dùng."""
+    scene = desk.analysis.scene_detector
+    assert scene.crowded is False
+    desk.world.enter("big", BIG)
+    for _ in range(2 * FPS):
+        desk.run(1 / FPS)
+        assert scene.crowded == desk.tracker.accompanied
+    assert scene.crowded is True

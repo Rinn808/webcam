@@ -40,6 +40,7 @@ def test_mp_landmarkers(config: Settings, kind: str) -> None:
         data = detector.detect(frame, 10)
         assert create.return_value.detect_for_video.call_args.args[1] == 11
         if pose:
+            (data,) = data
             assert data.nose == (0.0, 0.0) and data.shoulders[0] == (0.11, 0.22)
             assert data.elbows[1] == (0.14, 0.28) and data.wrists[1] is None
         else:
@@ -79,3 +80,28 @@ def test_object_detector_offline(config: Settings) -> None:
         detector = ObjectDetector(config.sensors)
         assert detector.detect(np.zeros((50, 70, 3), dtype=np.uint8), 0) == ()
         detector.close()
+
+
+def test_two_poses(config: Settings) -> None:
+    """Trả mọi dáng có mốc đủ rõ, bỏ dáng không còn mốc nào; xin 2 dáng, 4 tay."""
+    seen = [_mark(i) for i in range(33)]
+    faint = [_mark(i, 0.1) for i in range(33)]
+    result = SimpleNamespace(
+        pose_landmarks=[seen, faint, seen], hand_landmarks=[[_mark(0)] * 21] * 4
+    )
+    pose_api, hand_api = mp.tasks.vision.PoseLandmarker, mp.tasks.vision.HandLandmarker
+    with (
+        patch("focuscam.detectors.landmarker.verify_model"),
+        patch.object(pose_api, "create_from_options") as pose_create,
+        patch.object(hand_api, "create_from_options") as hand_create,
+    ):
+        pose_create.return_value.detect_for_video.return_value = result
+        pose = PoseDetector(config.sensors, 2)
+        assert pose_create.call_args.args[0].num_poses == 2
+        assert len(pose.detect(np.zeros((50, 70, 3), dtype=np.uint8), 0)) == 2
+        HandDetector(config.sensors, 4)
+        assert hand_create.call_args.args[0].num_hands == 4
+        PoseDetector(config.sensors)
+        HandDetector(config.sensors)
+        assert pose_create.call_args.args[0].num_poses == 1
+        assert hand_create.call_args.args[0].num_hands == 2

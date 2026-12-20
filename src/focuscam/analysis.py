@@ -70,6 +70,8 @@ class FaceAnalysis:
         else:
             scene = self.tracker.own(sighting)
             self._restart_if_lost(self.tracker, ms / 1000)
+            if self.scene_detector is not None:
+                self.scene_detector.crowded = self.tracker.accompanied
         height, width = frame.shape[:2]
         if face is not None and self.scene_detector is not None:
             scene = with_face(scene, face.points, width, height)

@@ -153,6 +153,9 @@ primary_person:
   max_shift: 1.0          # Hoặc tâm lệch không quá số lần bề rộng mặt cũ
   max_size_ratio: 1.6     # Rộng hoặc cao không lệch quá số lần này so với mặt cũ
   mask_margin: 0.25       # Nới vùng tô xám quanh mặt người khác, theo cỡ mặt
+  max_poses: 2            # Số dáng tối đa khi có người khác; một mình vẫn dùng 1
+  max_hands: 4            # Số tay tối đa khi có người khác; một mình vẫn dùng 2
+  hand_wrist_distance: 0.15  # Cổ tay bàn tay cách cổ tay trong dáng không quá mức này
   filter:
     position: {min_cutoff: 1.0, beta: 100.0, d_cutoff: 5.0}  # Tâm
     size: {min_cutoff: 1.0, beta: 20.0, d_cutoff: 5.0}       # Rộng và cao

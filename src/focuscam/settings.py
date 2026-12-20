@@ -173,10 +173,16 @@ class PrimarySettings:
     max_shift: float
     max_size_ratio: float
     mask_margin: float
+    max_poses: int
+    max_hands: int
+    hand_wrist_distance: float
     filter: BoxFilterSettings
 
     def __post_init__(self) -> None:
         _check_int("primary_person.max_faces", self.max_faces)
+        _check_int("primary_person.max_poses", self.max_poses)
+        _check_int("primary_person.max_hands", self.max_hands)
+        _positive("primary_person.hand_wrist_distance", self.hand_wrist_distance)
         _check_int("primary_person.scan_every_n", self.scan_every_n)
         if type(self.min_iou) not in (int, float) or not 0 < self.min_iou <= 1:
             raise ValueError("primary_person.min_iou phải nằm trong (0, 1]")

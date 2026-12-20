@@ -63,7 +63,7 @@ def _analysis(config: Settings, check: bool, monitor: BehaviorMonitor) -> FaceAn
         scanner = FaceDetector(config.face, primary.max_faces)
         cleanup.callback(scanner.close)
         tracker = PrimaryTracker(primary, config.behavior.absent_s)
-        scene = build_scene(config.sensors)
+        scene = build_scene(config.sensors, primary)
         cleanup.callback(scene.close)
         pipeline = FaceAnalysis(
             detector=PrimaryFaceDetector(follower, scanner, tracker, primary),

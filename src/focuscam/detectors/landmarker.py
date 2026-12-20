@@ -28,11 +28,12 @@ class VideoLandmarker:
     """Chuyển ảnh và đảm bảo timestamp VIDEO tăng nghiêm ngặt."""
 
     def __init__(
-        self, config: SensorSettings, path: Path, digest: str, kind: str
+        self, config: SensorSettings, path: Path, digest: str, kind: str, count: int
     ) -> None:
         model = verify_model(path, digest)
         self._width = config.landmark_width
         self._last_ms = -1
+        self._count = count
         self._confidence = config.landmark_confidence
         options = dict(
             base_options=mp.tasks.BaseOptions(model_asset_buffer=model),
@@ -49,14 +50,14 @@ class VideoLandmarker:
         if kind == "pose":
             args = vision.PoseLandmarkerOptions(
                 **options,
-                num_poses=1,
+                num_poses=self._count,
                 min_pose_detection_confidence=self._confidence,
                 min_pose_presence_confidence=self._confidence,
             )
             return vision.PoseLandmarker.create_from_options(args)
         args = vision.HandLandmarkerOptions(
             **options,
-            num_hands=2,
+            num_hands=self._count,
             min_hand_detection_confidence=self._confidence,
             min_hand_presence_confidence=self._confidence,
         )

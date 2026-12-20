@@ -62,6 +62,9 @@ def test_invalid_parameters(tmp_path: Path, key: str, value: object) -> None:
         ("scan_every_n", 1.5),
         ("min_iou", 1.2),
         ("max_size_ratio", 1),
+        ("max_poses", 0),
+        ("max_hands", 2.5),
+        ("hand_wrist_distance", 0),
     ],
 )
 def test_invalid_primary_settings(tmp_path: Path, key: str, value: object) -> None:

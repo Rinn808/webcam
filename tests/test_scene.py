@@ -2,20 +2,20 @@
 
 from concurrent.futures import Future
 from dataclasses import replace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 import pytest
 
 from focuscam.detectors.observations import ObjectBox, Pose, Scene, Sighting
-from focuscam.detectors.scene import SceneDetector, with_face
+from focuscam.detectors.scene import SceneDetector, build_scene, with_face
 from focuscam.settings import Settings
 
 
 def test_sampling_and_expiry(config: Settings) -> None:
     """Tôn trọng N, không chồng việc và không tái sử dụng dự đoán quá hạn."""
     pose, hand, objects = Mock(), Mock(), Mock()
-    pose.detect.return_value = None
+    pose.detect.return_value = ()
     hand.detect.return_value = ()
     cfg = replace(
         config.sensors,
@@ -72,7 +72,7 @@ def test_hands_run_only_when_useful(
     cfg = replace(config.sensors, pose_every_n=3, hand_every_n=3, hand_idle_every_n=6)
     pose, hand = Mock(), Mock()
     body = Pose(None, (None, None), (None, None), (None, wrist))
-    pose.detect.return_value = body
+    pose.detect.return_value = (body,)
     hand.detect.return_value = hands
     sensor = SceneDetector(cfg, pose, hand, Mock(), Mock())
     sensor.scale = scale
@@ -91,3 +91,73 @@ def test_face_coordinates() -> None:
     scene = with_face(Scene(), xy, 640, 400)
     assert scene.face_box == (300 / 640, 0.25, 400 / 640, 0.7)
     assert scene.mouth == (0.5, 0.675)
+
+
+def test_crowd_models_only_when_needed(config: Settings) -> None:
+    """Cờ tắt: bộ đông người nằm im; bật: chỉ nó chạy, nhịp không đổi."""
+    cfg = replace(config.sensors, pose_every_n=3, hand_every_n=3, hand_idle_every_n=6)
+    solo = Mock(), Mock()
+    crowd = Mock(), Mock()
+    for engine in (*solo, *crowd):
+        engine.detect.return_value = ()
+    sensor = SceneDetector(cfg, *solo, Mock(), Mock(), crowd=crowd)
+    frame = np.zeros((4, 4, 3), dtype=np.uint8)
+
+    def run(crowded: bool, start: int) -> tuple[int, int]:
+        """Số lần gọi tích lũy của bộ cũ và bộ đông người."""
+        sensor.crowded = crowded
+        for i in range(start, start + 24):
+            sensor.detect(frame, i * 33)
+        return tuple(sum(m.detect.call_count for m in pair) for pair in (solo, crowd))
+
+    assert run(False, 0) == (8 + 4, 0)
+    assert run(True, 24) == (8 + 4, 8 + 4)
+    assert run(False, 48) == (8 + 4 + 8 + 4, 8 + 4)
+    sensor.close()
+    for engine in (*solo, *crowd):
+        engine.close.assert_called_once()
+
+
+def test_crowded_without_second_pair_changes_nothing(config: Settings) -> None:
+    """Không có bộ thứ hai thì cờ không có tác dụng."""
+    pose, hand = Mock(), Mock()
+    pose.detect.return_value = hand.detect.return_value = ()
+    sensor = SceneDetector(config.sensors, pose, hand, Mock(), Mock())
+    sensor.crowded = True
+    sensor.detect(np.zeros((4, 4, 3), dtype=np.uint8), 0)
+    assert pose.detect.call_count == 1
+
+
+def test_close_reaches_every_model(config: Settings) -> None:
+    """Một model lỗi khi đóng thì các model còn lại vẫn được đóng."""
+    models = [Mock() for _ in range(5)]
+    models[0].close.side_effect = RuntimeError("hỏng")
+    sensor = SceneDetector(
+        config.sensors, models[0], models[1], models[2], Mock(), (models[3], models[4])
+    )
+    with pytest.raises(RuntimeError):
+        sensor.close()
+    for model in models:
+        model.close.assert_called_once()
+
+
+def test_build_scene_closes_opened_models_on_failure(config: Settings) -> None:
+    """Model thứ tư lỗi thì ba model đã mở được đóng."""
+    opened = []
+
+    def make(*_: object) -> Mock:
+        if len(opened) == 3:
+            raise RuntimeError("thiếu model")
+        opened.append(Mock())
+        return opened[-1]
+
+    with (
+        patch("focuscam.detectors.pose.PoseDetector", side_effect=make),
+        patch("focuscam.detectors.hand.HandDetector", side_effect=make),
+        patch("focuscam.detectors.object.ObjectDetector", side_effect=make),
+        pytest.raises(RuntimeError),
+    ):
+        build_scene(config.sensors, config.primary_person)
+    assert len(opened) == 3
+    for model in opened:
+        model.close.assert_called_once()

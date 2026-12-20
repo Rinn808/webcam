@@ -145,12 +145,9 @@ def scene_for(world: World, config: Settings) -> SceneDetector:
     return SceneDetector(
         config.sensors,
         reads(
-            lambda: next(
-                (
-                    body_pose(face, world.shoulders.get(name, 1.0))
-                    for name, face in world.bodies.items()
-                ),
-                None,
+            lambda: tuple(
+                body_pose(face, world.shoulders.get(name, 1.0))
+                for name, face in list(world.bodies.items())[:1]
             )
         ),
         reads(lambda: world.hands),
