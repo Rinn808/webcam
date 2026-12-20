@@ -59,13 +59,13 @@ def own_pose(
     gaps: dict[int, float] = {}
     for i, pose in enumerate(poses):
         if shoulders is None:
-            if pose.nose and (gap := offset(pose.nose, near)) <= 1:
-                gaps[i] = gap
+            if pose.nose and (away := offset(pose.nose, near)) <= 1:
+                gaps[i] = away
         elif found := shoulders_of(pose):
-            gap = dist(found[0], shoulders[0])
+            away = dist(found[0], shoulders[0])
             # Vai hẹp hơn mới là ngưỡng: người ngồi sát mà to hơn vẫn ở ngoài
-            if gap <= min(found[1], shoulders[1]):
-                gaps[i] = gap
+            if away <= min(found[1], shoulders[1]):
+                gaps[i] = away
     return min(gaps, key=lambda i: gaps[i], default=None)
 
 
@@ -105,6 +105,8 @@ def own_hands(
 
     Không gần cổ tay nào thì lòng bàn tay phải ở trong `my_box` và ngoài mọi
     `other_boxes`; tay để thấp hay có cổ tay dưới mép ảnh nên không xét cổ tay.
+    Chỉ một bên có cổ tay ở gần mà lòng bàn tay nằm trong hộp của đúng một bên thì
+    cũng theo hộp, vì cổ tay bên kia có thể đang khuất.
     """
 
     def is_mine(hand: Hand) -> bool:
@@ -113,14 +115,13 @@ def own_hands(
             min((dist(wrist, w) for w in wrists_of(poses)), default=inf)
             for poses in ((mine,) if mine else (), others)
         )
-        if min(me, them) <= distance:
-            return me < them
         spot = (*hand.center, *hand.center)
-        return (
-            my_box is not None
-            and holds(my_box, spot)
-            and not any(holds(b, spot) for b in other_boxes)
-        )
+        in_mine = my_box is not None and holds(my_box, spot)
+        in_theirs = any(holds(b, spot) for b in other_boxes)
+        one_sided = max(me, them) > distance and in_mine != in_theirs
+        if min(me, them) <= distance and not one_sided:
+            return me < them
+        return in_mine and not in_theirs
 
     return tuple(h for h in hands if is_mine(h))
 
@@ -128,7 +129,7 @@ def own_hands(
 def own_objects(
     objects: Sequence[ObjectBox], mine: Sequence[Box], others: Sequence[Box]
 ) -> tuple[ObjectBox, ...]:
-    """Bỏ vật gần mặt hoặc cổ tay người khác hơn; gần như nhau thì giữ."""
+    """Bỏ vật gần mặt hoặc tay người khác hơn; gần như nhau thì giữ."""
 
     def nearest(box: Box, places: Sequence[Box]) -> float:
         return min((gap(box, p) for p in places), default=inf)

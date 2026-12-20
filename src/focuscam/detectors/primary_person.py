@@ -134,18 +134,19 @@ class PrimaryTracker:
             pose,
             others,
             my_box,
-            [b for b in boxes if my_box is None or not self._same_person(b, my_box)],
+            [b for b in boxes if my_box is None or self._is_theirs(b, my_box)],
             self._cfg.hand_wrist_distance,
         )
-        mine = wrists_of([pose] if pose else []) + [h.points[0] for h in hands]
-        dropped = [h.points[0] for h in sighting.hands if h not in hands]
-        near = [(*w, *w) for w in mine]
+        # Vật nằm ở đầu ngón nên so với cả bàn tay, không chỉ cổ tay
+        mine = wrists_of([pose] if pose else []) + [p for h in hands for p in h.points]
+        dropped = [p for h in sighting.hands if h not in hands for p in h.points]
+        near = [(*p, *p) for p in mine]
         if self.anchor and (self.present or pose or person):
             near.append(self.anchor)
         things = own_objects(
             [o for o in sighting.objects if o.label != "person"],
             near,
-            [*self.other_faces, *((*w, *w) for w in wrists_of(others) + dropped)],
+            [*self.other_faces, *((*p, *p) for p in wrists_of(others) + dropped)],
         )
         objects = (person, *things) if person else things
         return replace(scene, pose=pose, hands=hands, objects=objects)
@@ -188,6 +189,11 @@ class PrimaryTracker:
             return False
         limit = min(offset(pose.nose, near), 1.0)
         return any(offset(pose.nose, f) < limit for f in self.other_faces)
+
+    def _is_theirs(self, box: Box, mine: Box) -> bool:
+        """Hộp của người khác, kể cả người sau vai có hộp nằm gọn trong hộp tôi."""
+        behind = area(box) < area(mine) and any(holds(box, f) for f in self.other_faces)
+        return behind or not self._same_person(box, mine)
 
     def _is_me(self, pose: Pose) -> bool:
         """Mũi nằm trong mặt người dùng đang thấy: một người bị nhận thành hai dáng."""

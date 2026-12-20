@@ -305,8 +305,26 @@ def test_neighbour_drinks_while_i_rest_my_chin(small_desk: Desk) -> None:
     assert last.scene.hands == (chin,)
 
 
+def test_neighbour_phone_without_their_pose(small_desk: Desk) -> None:
+    """Chỉ nhận được dáng tôi, tay người cạnh sát cổ tay tôi nhưng trong hộp họ."""
+    desk = small_desk
+    desk.world.enter("near", NEIGHBOURS[0])
+    desk.run(2)
+    crowd = desk.analysis.scene_detector.crowd
+    crowd[0].detect.side_effect = lambda *_: (body_pose(ME_SMALL),)
+    desk.world.hands = (hand((0.56, 0.95), (0.60, 0.88)),)
+    phone = ObjectBox("cell phone", 0.9, (0.60, 0.84, 0.64, 0.90))
+    desk.world.objects = (phone,)
+    last = desk.run(3)[-1]
+    assert labels([last]) == ["WORKING_SCREEN"]
+    assert last.scene.hands == () and phone not in last.scene.objects
+
+
 def test_pose_noise_does_not_trigger(desk: Desk) -> None:
-    """Nhận hai dáng làm mốc rung gấp 8 lần; nửa sau quay đi để xét cả ngủ gục."""
+    """Kiểm tra thô độ rung khi nhận hai dáng: vẫn đạt cả khi rung tới 0,2.
+
+    Nửa sau quay đi để xét cả ngủ gục.
+    """
     desk.world.enter("big", BIG)
     desk.run(2)
     desk.world.noise = 0.0103

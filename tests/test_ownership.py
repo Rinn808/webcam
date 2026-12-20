@@ -105,6 +105,11 @@ def low(x: float) -> Hand:
     return Hand(((x, 1.04), *((x, 0.9),) * 20))
 
 
+def flat(x: float) -> Hand:
+    """Cổ tay và lòng bàn tay cùng một chỗ."""
+    return Hand(((x, 0.9),) * 21)
+
+
 HIS: Box = (0.6, 0.0, 1.0, 1.0)  # Chồng lên SEAT từ 0,6 đến 0,7
 
 
@@ -127,6 +132,17 @@ HIS: Box = (0.6, 0.0, 1.0, 1.0)  # Chồng lên SEAT từ 0,6 đến 0,7
         (low(0.80), None, [], SEAT, [HIS], False),
         (low(0.80), None, [], SEAT, [], False),
         (low(0.40), None, [], None, [], False),  # Không có hộp
+        # Chỉ một bên thấy cổ tay gần đó và một hộp chứa tay: theo hộp
+        (flat(0.55), wrists((0.2, 0.9)), [wrists((0.62, 0.9))], SEAT, [HIS], True),
+        (flat(0.72), wrists((0.65, 0.9)), [], SEAT, [HIS], False),
+        # Cả hai bên thấy cổ tay: theo cổ tay
+        (flat(0.55), wrists((0.45, 0.9)), [wrists((0.6, 0.9))], SEAT, [HIS], False),
+        (flat(0.72), wrists((0.7, 0.9)), [wrists((0.8, 0.9))], SEAT, [HIS], True),
+        # Tay trong cả hai hộp hoặc ngoài cả hai: theo cổ tay
+        (flat(0.65), wrists((0.6, 0.9)), [], SEAT, [HIS], True),
+        (flat(0.65), None, [wrists((0.7, 0.9))], SEAT, [HIS], False),
+        (hand(0.40), wrists((0.35, 0.9)), [], SEAT, [HIS], True),
+        (hand(0.40), None, [wrists((0.35, 0.9))], SEAT, [HIS], False),
     ],
 )
 def test_own_hands(
@@ -197,8 +213,8 @@ def test_own_scene_with_company(tracker: PrimaryTracker) -> None:
     turned = tracker.own(sighting(BIG, ME))
     assert turned == Scene(body_pose(ME), HANDS[1:2], (mine,), hands_at=1.5)
     only_box = Sighting((body_pose(BIG),), HANDS, (mine,), 1.5, 1.0)
-    # Bàn tay ở 0,3 gần cổ tay BIG; chỉ còn bàn tay nằm trong hộp của mình
-    assert tracker.own(only_box) == Scene(None, HANDS[2:3], (mine,), hands_at=1.5)
+    # Bàn tay ở 0,3 gần cổ tay BIG nhưng chỉ nằm trong hộp của mình
+    assert tracker.own(only_box) == Scene(None, HANDS[1:3], (mine,), hands_at=1.5)
     assert tracker.own(sighting(BIG)) == Scene(hands_at=1.5)
     # Tôi đã đi thì vật ở đúng chỗ mặt cũ cũng không còn là của tôi
     left = Sighting((body_pose(BIG),), objects=(replace(CUP, box=ME),))
@@ -257,6 +273,58 @@ def test_duplicate_pose_is_not_somebody_else(tracker: PrimaryTracker) -> None:
     twice = (body_pose(ME), replace(body_pose(ME), nose=(0.55, 0.5), wrists=COPY))
     assert tracker.own(Sighting(twice, HANDS[1:2])).hands == HANDS[1:2]
     assert tracker.own(Sighting(twice, objects=(CUP,))).objects == (CUP,)
+
+
+SMALL: Box = (0.36, 0.31, 0.48, 0.59)
+NEXT: Box = (0.662, 0.27, 0.818, 0.63)  # Ngồi sát SMALL, hai vai chạm nhau
+
+
+def straight(x: float, y: float) -> Hand:
+    """Bàn tay duỗi lên trên, đầu ngón cao hơn cổ tay 0,17."""
+    return Hand(tuple((x, y - 0.17 * i / 20) for i in range(21)))
+
+
+def beside(
+    tracker: PrimaryTracker, mine: Pose, his: Pose, seen: Hand, phone: Box
+) -> Scene:
+    """Người dùng ở SMALL, người cạnh ở NEXT, một bàn tay và một điện thoại."""
+    tracker.restart()
+    tracker.scan([SMALL], 0.0)
+    tracker.scan([SMALL, NEXT], 0.1)
+    boxes = (ObjectBox("person", 0.9, body_box(f)) for f in (SMALL, NEXT))
+    objects = (*boxes, ObjectBox("cell phone", 0.9, phone))
+    return tracker.own(Sighting((mine, his), (seen,), objects, 1.0, 1.0))
+
+
+def test_phone_at_my_fingertips_is_mine(tracker: PrimaryTracker) -> None:
+    """Cổ tay người cạnh gần điện thoại hơn cổ tay tôi, nhưng ngón tôi chạm nó."""
+    resting = replace(body_pose(NEXT), wrists=((0.60, 0.80), None))
+    mine, box = straight(0.50, 0.93), (0.48, 0.70, 0.52, 0.76)
+    scene = beside(tracker, body_pose(SMALL), resting, mine, box)
+    assert scene.hands == (mine,)
+    assert "cell phone" in [o.label for o in scene.objects]
+
+
+def test_my_hand_survives_a_hidden_wrist(tracker: PrimaryTracker) -> None:
+    """Dáng tôi khuất cổ tay bên đó, chỉ cổ tay người cạnh ở gần."""
+    me = replace(body_pose(SMALL), wrists=(body_pose(SMALL).wrists[0], None))
+    his = replace(body_pose(NEXT), wrists=((0.58, 0.90), None))
+    mine, box = straight(0.46, 0.95), (0.44, 0.72, 0.48, 0.78)
+    scene = beside(tracker, me, his, mine, box)
+    assert scene.hands == (mine,)
+    assert "cell phone" in [o.label for o in scene.objects]
+
+
+def test_hand_of_someone_behind_my_shoulder(tracker: PrimaryTracker) -> None:
+    """Hộp của họ nằm gọn trong hộp tôi nhưng có mặt họ thì không phải hộp trùng."""
+    tracker.restart()
+    tracker.scan([SMALL], 0.0)
+    tracker.scan([SMALL, (0.50, 0.32, 0.56, 0.42)], 0.1)
+    boxes = (body_box(SMALL), (0.47, 0.32, 0.60, 0.90))
+    objects = tuple(ObjectBox("person", 0.9, b) for b in boxes)
+    theirs, mine = Hand(((0.53, 0.70),) * 21), Hand(((0.42, 0.70),) * 21)
+    scene = tracker.own(Sighting((body_pose(SMALL),), (theirs, mine), objects, 1.0))
+    assert scene.hands == (mine,)
 
 
 def two_people(tracker: PrimaryTracker, *bodies: Box) -> None:
