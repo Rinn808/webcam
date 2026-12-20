@@ -9,14 +9,11 @@ from ..features.geometry import Points
 from ..features.mouth import LIPS
 from ..utils.profiler import PROFILER
 from .base import Detector, Frame
-from .observations import Hand, ObjectBox, Pose, Scene
+from .observations import Hand, ObjectBox, Pose, Scene, face_box
 
 
 def with_face(scene: Scene, points: Points, width: int, height: int) -> Scene:
     """Đưa vùng mặt và tâm môi về tọa độ chuẩn hóa của các detector."""
-    # Nhập tại đây để main.py không nạp mediapipe khi dựng cảnh
-    from .face import face_box
-
     box = face_box(points, width, height) if len(points) > max(LIPS) else None
     if box is None:
         return scene

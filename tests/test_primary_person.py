@@ -6,8 +6,8 @@ from unittest.mock import Mock
 import pytest
 from world import HEIGHT, WIDTH, FakeFace, World
 
-from focuscam.detectors.face import FaceDetection, face_box
-from focuscam.detectors.observations import Box, ObjectBox, Pose, Sighting
+from focuscam.detectors.face import FaceDetection
+from focuscam.detectors.observations import Box, ObjectBox, Pose, Sighting, face_box
 from focuscam.detectors.primary_person import (
     MASK,
     PrimaryFaceDetector,
@@ -232,11 +232,11 @@ def test_flag_stays_while_yolo_sees_two(tracker: PrimaryTracker) -> None:
 
 
 def detector_for(
-    config: Settings, world: World
+    config: Settings, world: World, tracker: PrimaryTracker | None = None
 ) -> tuple[PrimaryFaceDetector, FakeFace, FakeFace]:
     """Bộ nhận mặt người chính với hai bộ giả cùng đọc một cảnh."""
     follower, scanner = FakeFace(world), FakeFace(world, 3)
-    tracker = PrimaryTracker(config.primary_person, ABSENT_S)
+    tracker = tracker or PrimaryTracker(config.primary_person, ABSENT_S)
     return (
         PrimaryFaceDetector(follower, scanner, tracker, config.primary_person),
         follower,
@@ -257,7 +257,7 @@ def who(face: FaceDetection | None) -> Box | None:
 
 
 def test_leave_and_return(config: Settings) -> None:
-    world = World(("me", ME), ("big", BIG))
+    world = World()
     detector, _, _ = detector_for(config, world)
     world.people = {"me": ME}
     run(detector, world, 15)
@@ -273,7 +273,7 @@ def test_leave_and_return(config: Settings) -> None:
 
 
 def test_alone_frame_is_untouched(config: Settings) -> None:
-    world = World(("me", ME))
+    world = World()
     world.people = {"me": ME}
     detector, follower, _ = detector_for(config, world)
     for i in range(30):
@@ -284,28 +284,72 @@ def test_alone_frame_is_untouched(config: Settings) -> None:
 
 def test_mask_spares_the_user(config: Settings) -> None:
     me: Box = (0.375, 0.3, 0.625, 0.7)  # 480–800 × 216–504 pixel
-    other: Box = (0.5, 0.3, 0.75, 0.7)  # Chồng 40% lên hộp của me
-    world = World(("me", me), ("other", other))
+    other: Box = (0.525, 0.3, 0.775, 0.7)  # 672–992: chồng 128/320 = 40% lên me
+    world = World()
     detector, follower, scanner = detector_for(config, world)
     world.people = {"me": me}
     run(detector, world, 1)
     world.people = {"me": me, "other": other}
-    frame = world.frame()
+    results = []
     for i in range(1, 12):
         frame = world.frame()
         before = frame.copy()
-        detector.detect(frame, i * 33)
+        results.append(detector.detect(frame, i * 33))
         if scanner.calls == 2:
             break
+    assert all(who(f) == pytest.approx(me) for f in results)
     assert (frame == before).all()
     expected = before.copy()
-    expected[144:576, 560:1040] = MASK  # Hộp của other nới 25% mỗi phía
+    expected[144:576, 592:1072] = MASK  # Hộp của other nới 25% mỗi phía
     expected[216:504, 480:800] = before[216:504, 480:800]
     assert (follower.frames[-1] == expected).all()
 
 
+def test_mask_outside_the_frame_selects_nothing(config: Settings) -> None:
+    world = World()
+    detector, follower, _ = detector_for(config, world)
+    world.people = {"me": ME}
+    run(detector, world, 1)
+    detector._tracker.other_faces = ((-0.5, 0.1, -0.2, 0.4), (1.2, 0.5, 1.5, 0.9))
+    frame = world.frame()
+    detector.detect(frame, 33)
+    assert (follower.frames[-1] == frame).all()
+
+
+def test_rejected_face_is_not_returned(config: Settings) -> None:
+    far_left: Box = (0.0, 0.10, 0.35, 0.80)
+    world = World()
+    detector, _, scanner = detector_for(config, world)
+    world.people = {"me": ME}
+    run(detector, world, 15)
+    world.people = {"me": ME, "big": BIG}
+    run(detector, world, 15, 15)
+    world.people = {"big": BIG}
+    run(detector, world, 3, 30)
+    world.people = {"left": far_left}  # BIG đổi bên giữa hai lượt quét
+    calls = scanner.calls
+    assert detector.detect(world.frame(), 33 * 33) is None
+    assert scanner.calls == calls
+    assert detector.detect(world.frame(), 34 * 33) is None
+    assert scanner.calls == calls + 1
+
+
+def test_restart_scans_next_frame(config: Settings) -> None:
+    far: Box = (0.05, 0.30, 0.25, 0.70)
+    world = World()
+    tracker = PrimaryTracker(config.primary_person, ABSENT_S)
+    detector, _, scanner = detector_for(config, world, tracker)
+    world.people = {"me": ME}
+    run(detector, world, 15)
+    world.people = {"far": far}  # Người dùng ngồi lại chỗ khác
+    tracker.restart()
+    calls = scanner.calls
+    assert who(detector.detect(world.frame(), 15 * 33)) == pytest.approx(far)
+    assert scanner.calls == calls + 1
+
+
 def test_scan_rhythm(config: Settings) -> None:
-    world = World(("me", ME), ("big", BIG))
+    world = World()
     detector, _, scanner = detector_for(config, world)
     world.people = {"me": ME}
     run(detector, world, 60)

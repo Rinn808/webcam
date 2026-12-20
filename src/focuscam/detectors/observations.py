@@ -2,9 +2,22 @@
 
 from dataclasses import dataclass
 
+import numpy as np
+
+from ..features.geometry import Points
+
 Point = tuple[float, float]
 Pair = tuple[Point | None, Point | None]
 Box = tuple[float, float, float, float]
+
+
+def face_box(points: Points, width: int, height: int) -> Box | None:
+    """Hộp chuẩn hóa ôm các điểm; None khi có NaN hoặc hộp rỗng."""
+    if not np.isfinite(points[:, :2]).all():
+        return None
+    x1, y1 = points[:, :2].min(axis=0) / [width, height]
+    x2, y2 = points[:, :2].max(axis=0) / [width, height]
+    return None if x2 <= x1 or y2 <= y1 else (x1, y1, x2, y2)
 
 
 @dataclass(frozen=True)

@@ -1,13 +1,16 @@
-"""Nhớ chỗ ngồi của người dùng và cờ "đang có người khác", không cần camera."""
+"""Nhớ chỗ ngồi của người dùng, cờ "đang có người khác", và bộ nhận mặt người chính."""
 
 from collections.abc import Sequence
 from math import hypot
+from typing import TYPE_CHECKING
 
 from ..settings import PrimarySettings
 from ..utils.one_euro import OneEuroFilter
 from .base import Frame
-from .face import FaceDetection, FaceDetector, face_box
-from .observations import Box, Point, Pose, Sighting
+from .observations import Box, Point, Pose, Sighting, face_box
+
+if TYPE_CHECKING:  # Chỉ để chú thích kiểu, không nạp mediapipe
+    from .face import FaceDetection, FaceDetector
 
 MASK = 127  # Xám giữa, không giống da hay nền nên bộ bám không thấy mặt
 CONTAINED = 0.8  # Hộp person nằm trong hộp người dùng quá tỉ lệ này là hộp trùng
@@ -199,8 +202,8 @@ class PrimaryFaceDetector:
 
     def __init__(
         self,
-        follower: FaceDetector,
-        scanner: FaceDetector,
+        follower: "FaceDetector",
+        scanner: "FaceDetector",
         tracker: PrimaryTracker,
         config: PrimarySettings,
     ) -> None:
@@ -208,7 +211,7 @@ class PrimaryFaceDetector:
         self._tracker, self._cfg = tracker, config
         self._wait = 0  # Số khung nữa tới lượt quét định kỳ
 
-    def detect(self, frame: Frame, timestamp_ms: int) -> FaceDetection | None:
+    def detect(self, frame: Frame, timestamp_ms: int) -> "FaceDetection | None":
         """Quét nếu đến lượt, che mặt người khác, rồi bám người dùng."""
         now, tracker = timestamp_ms / 1000, self._tracker
         height, width = frame.shape[:2]
@@ -251,6 +254,10 @@ def _area_of(box: Box, size: tuple[int, int]) -> tuple[slice, slice]:
     """Chỉ số (hàng, cột) của hộp chuẩn hóa, cắt trong khung."""
     (x1, y1, x2, y2), (w, h) = box, size
     return (
-        slice(max(round(y1 * h), 0), min(round(y2 * h), h)),
-        slice(max(round(x1 * w), 0), min(round(x2 * w), w)),
+        slice(_clip(y1, h), _clip(y2, h)),
+        slice(_clip(x1, w), _clip(x2, w)),
     )
+
+
+def _clip(value: float, size: int) -> int:
+    return min(max(round(value * size), 0), size)

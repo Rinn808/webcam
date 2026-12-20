@@ -1,4 +1,4 @@
-"""MediaPipe Tasks Face Landmarker cho video một người."""
+"""MediaPipe Tasks Face Landmarker cho video, một hoặc nhiều mặt."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -11,7 +11,6 @@ from ..model import ModelError, verify_model
 from ..settings import FaceSettings
 from .base import Frame
 from .landmarker import rgb_image
-from .observations import Box
 
 vision = mp.tasks.vision
 
@@ -28,17 +27,8 @@ class FaceDetection:
     mouth_shapes: tuple[float, ...] = ()  # Mọi hệ số jaw* và mouth*, cho đọc môi
 
 
-def face_box(points: Points, width: int, height: int) -> Box | None:
-    """Hộp chuẩn hóa ôm các điểm; None khi có NaN hoặc hộp rỗng."""
-    if not np.isfinite(points[:, :2]).all():
-        return None
-    x1, y1 = points[:, :2].min(axis=0) / [width, height]
-    x2, y2 = points[:, :2].max(axis=0) / [width, height]
-    return None if x2 <= x1 or y2 <= y1 else (x1, y1, x2, y2)
-
-
 class FaceDetector:
-    """Nhận từng khung hình theo thứ tự; `num_faces` mặt, lớn trước."""
+    """Nhận từng khung hình theo thứ tự; tối đa `num_faces` mặt mỗi khung."""
 
     def __init__(self, config: FaceSettings, num_faces: int = 1) -> None:
         model = verify_model(config.model_path)

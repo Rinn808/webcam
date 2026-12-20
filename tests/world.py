@@ -12,8 +12,7 @@ FACE = 255
 class World:
     """Những người đang có mặt, theo tên và hộp chuẩn hóa."""
 
-    def __init__(self, *everyone: tuple[str, Box]) -> None:
-        self.everyone = dict(everyone)  # Mọi người từng có thể vào khung
+    def __init__(self) -> None:
         self.people: dict[str, Box] = {}
 
     def frame(self) -> np.ndarray:
@@ -48,7 +47,7 @@ class FakeFace:
         self.frames.append(frame)
         seen = {
             name: box
-            for name, box in self._world.everyone.items()
+            for name, box in self._world.people.items()
             if frame[round((box[1] + box[3]) / 2 * HEIGHT)][
                 round((box[0] + box[2]) / 2 * WIDTH)
             ]
