@@ -27,6 +27,11 @@ def iou(a: Box, b: Box) -> float:
     return shared / (area(a) + area(b) - shared)
 
 
+def apart(a: Box, b: Box) -> float:
+    """0 khi hai hộp trùng khít, 1 khi rời nhau."""
+    return 1 - iou(a, b)
+
+
 def center(box: Box) -> Point:
     """Tâm hộp."""
     return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
@@ -54,18 +59,48 @@ def shoulders_of(pose: Pose) -> Shoulders | None:
     return center((*left, *right)), dist(left, right)
 
 
+def follow_others(
+    spots: Sequence[T],
+    mine: T,
+    seen: Sequence[T],
+    away: Callable[[T, T], float],
+    limit: float,
+) -> tuple[T, ...]:
+    """Dời mỗi chỗ của người khác tới thân gần nó nhất; mỗi chỗ chỉ nhận một thân.
+
+    Đứng yên khi thân đó cách quá `limit`, hoặc gần `mine` hay một chỗ khác hơn.
+    """
+
+    def moved(spot: T) -> T:
+        body = min(seen, key=lambda s: away(s, spot), default=spot)
+        nearest = min((mine, *spots), key=lambda p: away(body, p))
+        return body if nearest is spot and away(body, spot) <= limit else spot
+
+    return tuple(map(moved, spots))
+
+
 def own_pose(
     poses: Sequence[Pose],
     near: Box,
     shoulders: Shoulders | None,
     others: Sequence[Point] = (),
+    other_faces: Sequence[Box] = (),
 ) -> int | None:
     """Dáng có vai gần `shoulders` nhất; không có `shoulders` thì xét mũi và mặt.
 
-    Dáng có vai gần một chỗ trong `others` hơn bị loại.
+    Loại dáng có mũi ở một mặt trong `other_faces` và gần mặt đó hơn `near`, cùng
+    dáng thuộc về một chỗ trong `others`.
     """
     gaps: dict[int, float] = {}
+    taken: tuple[Point, ...] = ()
+    if shoulders:
+        middles = [s[0] for p in poses if (s := shoulders_of(p))]
+        taken = follow_others(others, shoulders[0], middles, dist, shoulders[1])
     for i, pose in enumerate(poses):
+        if pose.nose and any(
+            offset(pose.nose, f) < min(offset(pose.nose, near), 1) for f in other_faces
+        ):
+            continue
         if shoulders is None:
             if pose.nose and (away := offset(pose.nose, near)) <= 1:
                 gaps[i] = away
@@ -73,7 +108,7 @@ def own_pose(
             away = dist(found[0], shoulders[0])
             # Chưa nhớ ai thì vai hẹp hơn là ngưỡng: người to ngồi sát vẫn ở ngoài
             limit = shoulders[1] if others else min(found[1], shoulders[1])
-            if away <= limit and all(away < dist(found[0], o) for o in others):
+            if away <= limit and found[0] not in taken:
                 gaps[i] = away
     return min(gaps, key=lambda i: gaps[i], default=None)
 
@@ -88,44 +123,20 @@ def own_person(
 ) -> int | None:
     """Hộp chồng lên `last` nhiều nhất; không có `last` thì hộp lớn nhất chứa mặt.
 
-    Hộp chứa tâm một mặt trong `other_faces`, hay chồng lên một hộp trong `others`
-    nhiều hơn lên `last`, bị loại.
+    Loại hộp chứa tâm một mặt trong `other_faces` và hộp thuộc về một chỗ trong
+    `others`.
     """
     free = [i for i, b in enumerate(boxes) if not any(holds(b, f) for f in other_faces)]
     if last is None:
         held = [i for i in free if holds(boxes[i], near)]
         return max(held, key=lambda i: area(boxes[i]), default=None)
+    taken = follow_others(others, last, boxes, apart, 1 - min_iou)
     scores = {
         i: s
         for i in free
-        if (s := iou(boxes[i], last)) >= min_iou
-        and all(s > iou(boxes[i], o) for o in others)
+        if (s := iou(boxes[i], last)) >= min_iou and boxes[i] not in taken
     }
     return max(scores, key=lambda i: scores[i], default=None)
-
-
-def follow_others(
-    spots: Sequence[T],
-    mine: T,
-    seen: Sequence[T],
-    away: Callable[[T, T], float],
-    limit: float,
-) -> tuple[T, ...]:
-    """Dời mỗi chỗ trong `spots` theo thân gần nó nhất, cách không quá `limit`.
-
-    Thân gần `mine` hay một chỗ khác hơn thì không tính; không có ai thì đứng yên.
-    """
-
-    def moved(spot: T) -> T:
-        near = [
-            s
-            for s in seen
-            if away(s, spot) <= limit
-            and min((mine, *spots), key=lambda p: away(s, p)) is spot
-        ]
-        return min(near, key=lambda s: away(s, spot), default=spot)
-
-    return tuple(map(moved, spots))
 
 
 def wrists_of(poses: Sequence[Pose]) -> list[Point]:

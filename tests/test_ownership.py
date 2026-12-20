@@ -74,6 +74,7 @@ def test_own_pose(
         ([torso(0.62)], None),  # Gần chỗ người khác (0,7) hơn
         ([torso(0.58)], 0),
         ([torso(0.62), torso(0.45)], 1),
+        ([torso(0.62), torso(0.69)], 0),  # Chỗ 0,7 đã có thân gần hơn
         ([torso(0.25, 0.1)], 0),  # Vai trông hẹp vẫn theo bề rộng của người dùng
         ([torso(0.19)], None),  # Quá một bề rộng vai
     ],
@@ -105,11 +106,11 @@ def test_own_person(
 
 
 @pytest.mark.parametrize(
-    ("x", "expected"),
-    [(0.42, None), (0.38, 0)],  # Chỗ người dùng từ 0,3, chỗ người khác từ 0,5
+    ("starts", "expected"),  # Chỗ người dùng từ 0,3, chỗ người khác từ 0,5
+    [([0.42], None), ([0.38], 0), ([0.42, 0.49], 0)],
 )
-def test_own_person_beside_somebody(x: float, expected: int | None) -> None:
-    boxes, other = [(x, 0.2, x + 0.4, 1.0)], (0.5, 0.2, 0.9, 1.0)
+def test_own_person_beside_somebody(starts: list[float], expected: int | None) -> None:
+    boxes, other = [(x, 0.2, x + 0.4, 1.0) for x in starts], (0.5, 0.2, 0.9, 1.0)
     assert own_person(boxes, ME, SEAT, (), 0.3, [other]) == expected
 
 

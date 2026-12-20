@@ -90,7 +90,7 @@ Ví dụ IoU: khung 200×250 px dịch sang phải 20 px. Phần chung 180×250 
 | Hai người cùng vào khi khung đang trống | bật | Chỉ nhận mặt khớp vị trí cũ |
 | Mất mặt, thân còn ở chỗ cũ | bất kỳ | Như hiện nay: chưa rõ, hoặc ngủ nếu gục. Không báo vắng |
 
-**Người dùng còn ở đó hay không khi mất mặt.** Cờ tắt thì giữ luật cũ: còn dáng, tay hoặc `person` là còn người. Cờ bật thì chỉ tính dáng và hộp `person` nằm ở chỗ cũ của người dùng, không tính hộp `person` chứa mặt người khác. Dáng không ở chỗ người dùng thì bị bỏ.
+**Người dùng còn ở đó hay không khi mất mặt.** Cờ tắt thì giữ luật cũ: còn dáng, tay hoặc `person` là còn người. Cờ bật thì chỉ tính dáng và hộp `person` nằm ở chỗ cũ của người dùng, không tính hộp `person` chứa mặt người khác. Dáng không ở chỗ người dùng thì bị bỏ. App cũng nhớ chỗ của từng người khác: thân gần chỗ đó nhất là của họ nếu nó gần chỗ đó hơn chỗ của người dùng, và mỗi chỗ chỉ nhận một thân.
 
 ### Bước 2: tay và vật theo chủ
 

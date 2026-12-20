@@ -179,6 +179,32 @@ def test_sideways_lean_beside_a_visitor(small_desk: Desk) -> None:
     assert "ABSENT" not in labels(desk.run(10))
 
 
+@pytest.mark.parametrize(
+    ("seat", "theirs", "mine", "hidden"),
+    [(0.66, -0.04, 0.15, True), (0.80, -0.03, 0.21, False)],
+)
+def test_leaning_towards_each_other(
+    small_desk: Desk, seat: float, theirs: float, mine: float, hidden: bool
+) -> None:
+    """Quay đi và nghiêng quá nửa đường về phía người cạnh, vẫn thấy cả hai thân."""
+    desk = small_desk
+    _, y1, _, y2 = ME_SMALL
+    desk.world.enter("near", (seat - 0.06, y1, seat + 0.06, y2))
+    desk.run(2)
+    del desk.world.people["me"]
+    if hidden:
+        del desk.world.people["near"]
+    seen = []
+    for i in range(1, FPS + 1):
+        me, near = 0.42 + mine * i / FPS, seat + theirs * i / FPS
+        desk.world.bodies["me"] = (me - 0.06, y1, me + 0.06, y2)
+        desk.world.bodies["near"] = face = (near - 0.06, y1, near + 0.06, y2)
+        if not hidden:
+            desk.world.people["near"] = face
+        seen += labels(desk.run(1 / FPS))
+    assert "ABSENT" not in seen + labels(desk.run(10))
+
+
 def test_overlapping_neighbour_is_not_adopted(small_desk: Desk) -> None:
     """Hộp người ngồi lấn trước camera che 81% hộp của tôi: vẫn là hai người."""
     desk = small_desk

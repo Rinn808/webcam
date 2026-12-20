@@ -11,6 +11,7 @@ from .base import Frame
 from .observations import Box, ObjectBox, Point, Pose, Scene, Sighting, face_box
 from .ownership import (
     Shoulders,
+    apart,
     area,
     center,
     follow_others,
@@ -167,11 +168,14 @@ class PrimaryTracker:
         near, seen = self.anchor, self.present
         if near is None:
             return None, None
-        poses = [p for p in sighting.poses if not self._is_strangers(p, near)]
         persons = [o for o in sighting.objects if o.label == "person"]
         boxes = [o.box for o in persons]
         i = own_pose(
-            poses, near, None if seen else self._shoulders, self._their_shoulders
+            sighting.poses,
+            near,
+            None if seen else self._shoulders,
+            self._their_shoulders,
+            self.other_faces,
         )
         j = own_person(
             boxes,
@@ -181,7 +185,7 @@ class PrimaryTracker:
             self._cfg.min_iou,
             self._their_boxes,
         )
-        pose = None if i is None else poses[i]
+        pose = None if i is None else sighting.poses[i]
         person = None if j is None else persons[j]
         # Có người khác mà mất mặt thì không nhớ tiếp, kẻo chỗ ngồi trôi sang họ
         if self.accompanied and not seen:
@@ -201,39 +205,25 @@ class PrimaryTracker:
         """Nhớ thân người khác; mất mặt người dùng thì chỉ dời chỗ đã nhớ theo họ."""
         if self.anchor is None:
             return
-        shoulders = [s[0] for p in poses if (s := shoulders_of(p))]
+        middles = [s[0] for p in poses if (s := shoulders_of(p))]
         least = self._cfg.min_iou
         if self.present:
             # So với hộp đã nhớ: hộp người ngồi lấn có thể to hơn và chứa cả mặt tôi
             i = own_person(boxes, self.anchor, self._person or self.anchor, (), least)
             mine = self.anchor if i is None else boxes[i]
             theirs = tuple(b for b in boxes if self._is_theirs(b, mine))
-            self._their_shoulders = tuple(shoulders) or self._their_shoulders
+            self._their_shoulders = tuple(middles) or self._their_shoulders
             self._their_boxes = theirs or self._their_boxes
             return
         if self._shoulders:
+            seat, width = self._shoulders
             self._their_shoulders = follow_others(
-                self._their_shoulders,
-                self._shoulders[0],
-                shoulders,
-                dist,
-                self._shoulders[1],
+                self._their_shoulders, seat, middles, dist, width
             )
         if self._person:
             self._their_boxes = follow_others(
-                self._their_boxes,
-                self._person,
-                boxes,
-                lambda a, b: 1 - iou(a, b),
-                1 - least,
+                self._their_boxes, self._person, boxes, apart, 1 - least
             )
-
-    def _is_strangers(self, pose: Pose, near: Box) -> bool:
-        """Mũi nằm ở mặt người khác và gần mặt đó hơn mặt người dùng."""
-        if pose.nose is None:
-            return False
-        limit = min(offset(pose.nose, near), 1.0)
-        return any(offset(pose.nose, f) < limit for f in self.other_faces)
 
     def _is_theirs(self, box: Box, mine: Box) -> bool:
         """Hộp của người khác, kể cả người sau vai có hộp nằm gọn trong hộp tôi."""
