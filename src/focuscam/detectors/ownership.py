@@ -105,8 +105,8 @@ def own_hands(
 
     Không gần cổ tay nào thì lòng bàn tay phải ở trong `my_box` và ngoài mọi
     `other_boxes`; tay để thấp hay có cổ tay dưới mép ảnh nên không xét cổ tay.
-    Chỉ một bên có cổ tay ở gần mà lòng bàn tay nằm trong hộp của đúng một bên thì
-    cũng theo hộp, vì cổ tay bên kia có thể đang khuất.
+    Đã biết `my_box`, chỉ một bên có cổ tay ở gần mà lòng bàn tay nằm trong hộp của
+    đúng một bên thì cũng theo hộp, vì cổ tay bên kia có thể đang khuất.
     """
 
     def is_mine(hand: Hand) -> bool:
@@ -118,7 +118,9 @@ def own_hands(
         spot = (*hand.center, *hand.center)
         in_mine = my_box is not None and holds(my_box, spot)
         in_theirs = any(holds(b, spot) for b in other_boxes)
-        one_sided = max(me, them) > distance and in_mine != in_theirs
+        one_sided = (
+            my_box is not None and max(me, them) > distance and in_mine != in_theirs
+        )
         if min(me, them) <= distance and not one_sided:
             return me < them
         return in_mine and not in_theirs

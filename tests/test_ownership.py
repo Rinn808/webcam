@@ -135,6 +135,7 @@ HIS: Box = (0.6, 0.0, 1.0, 1.0)  # Chồng lên SEAT từ 0,6 đến 0,7
         # Chỉ một bên thấy cổ tay gần đó và một hộp chứa tay: theo hộp
         (flat(0.55), wrists((0.2, 0.9)), [wrists((0.62, 0.9))], SEAT, [HIS], True),
         (flat(0.72), wrists((0.65, 0.9)), [], SEAT, [HIS], False),
+        (flat(0.72), wrists((0.65, 0.9)), [], None, [HIS], True),  # Chưa rõ hộp tôi
         # Cả hai bên thấy cổ tay: theo cổ tay
         (flat(0.55), wrists((0.45, 0.9)), [wrists((0.6, 0.9))], SEAT, [HIS], False),
         (flat(0.72), wrists((0.7, 0.9)), [wrists((0.8, 0.9))], SEAT, [HIS], True),
@@ -325,6 +326,21 @@ def test_hand_of_someone_behind_my_shoulder(tracker: PrimaryTracker) -> None:
     theirs, mine = Hand(((0.53, 0.70),) * 21), Hand(((0.42, 0.70),) * 21)
     scene = tracker.own(Sighting((body_pose(SMALL),), (theirs, mine), objects, 1.0))
     assert scene.hands == (mine,)
+
+
+def test_my_hand_while_my_face_is_covered(tracker: PrimaryTracker) -> None:
+    """Hộp tôi chứa mặt người sau vai nên mất mặt tôi là không rõ hộp của ai."""
+    behind = (0.50, 0.32, 0.56, 0.42)
+    person = ObjectBox("person", 0.9, body_box(SMALL))
+    phone = ObjectBox("cell phone", 0.9, (0.53, 0.72, 0.57, 0.78))
+    mine = straight(0.55, 0.95)
+    tracker.restart()
+    tracker.scan([SMALL], 0.0)
+    tracker.own(Sighting((body_pose(SMALL),), (), (person,)))
+    tracker.scan([SMALL, behind], 0.1)
+    tracker.scan([behind], 0.2)
+    scene = tracker.own(Sighting((body_pose(SMALL),), (mine,), (person, phone)))
+    assert scene == Scene(body_pose(SMALL), (mine,), (phone,))
 
 
 def two_people(tracker: PrimaryTracker, *bodies: Box) -> None:

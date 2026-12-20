@@ -102,7 +102,7 @@ Ví dụ IoU: khung 200×250 px dịch sang phải 20 px. Phần chung 180×250 
   2. Gần cổ tay người khác hơn: bỏ.
   3. Không gần cổ tay nào: chỉ giữ khi nằm trong hộp `person` của người dùng và không nằm trong hộp của ai khác.
 
-  Khi chỉ một bên có cổ tay trong `hand_wrist_distance` mà lòng bàn tay nằm trong hộp của đúng một bên thì hộp quyết định, vì cổ tay của bên kia có thể đang khuất.
+  Khi đã biết hộp của người dùng, chỉ một bên có cổ tay trong `hand_wrist_distance` mà lòng bàn tay nằm trong hộp của đúng một bên thì hộp quyết định, vì cổ tay của bên kia có thể đang khuất.
 - **Vật** khi cờ tắt: giữ nguyên. Khi cờ bật: bỏ vật nằm gần mặt hoặc tay người khác hơn là gần mặt hoặc tay người dùng. Tay gồm cổ tay trong dáng và mọi điểm của bàn tay, vì vật nằm ở ngón tay. Luật này áp dụng cho cả sách, vì luật READING hiện không xét sách ở gần ai.
 
 Trong bản ghi một người, 7–28% số lần thấy tay không có cổ tay nào trong dáng để so. Vì vậy chỉ lọc khi cờ bật, và có luật 3 để người dùng ngồi nơi đông người không bị mất tay của chính mình.
