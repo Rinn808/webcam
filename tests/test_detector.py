@@ -65,3 +65,21 @@ def test_named_blendshapes_and_pixel_scale(engine: Mock) -> None:
     assert face.mouth_smile == pytest.approx(0.7)
     assert FeatureExtractor(load_settings().pose).extract(face, 1280, 720) is None
     detector.close()
+
+
+def test_scanner_reads_every_face(engine: Mock) -> None:
+    """Bộ quét xin nhiều mặt; detect_all trả hết, detect trả mặt đầu."""
+    detector = FaceDetector(load_settings().face, 3)
+    assert engine.call_args.args[0].num_faces == 3
+    one = [SimpleNamespace(x=0.25, y=0.5)] * 478
+    two = [SimpleNamespace(x=0.75, y=0.5)] * 478
+    engine.return_value.detect_for_video.return_value = SimpleNamespace(
+        face_landmarks=[one, two], face_blendshapes=[]
+    )
+    image = np.zeros((720, 1280, 3), dtype=np.uint8)
+    faces = detector.detect_all(image, 1)
+    assert [f.points[0].tolist() for f in faces] == [[320, 360], [960, 360]]
+    first = detector.detect(image, 2)
+    assert first is not None
+    assert first.points[0].tolist() == [320, 360]
+    detector.close()

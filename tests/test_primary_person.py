@@ -1,11 +1,19 @@
 """Bộ theo dõi người chính: chọn, bám, và cờ "đang có người khác"."""
 
 from math import isclose
+from unittest.mock import Mock
 
 import pytest
+from world import HEIGHT, WIDTH, FakeFace, World
 
+from focuscam.detectors.face import FaceDetection, face_box
 from focuscam.detectors.observations import Box, ObjectBox, Pose, Sighting
-from focuscam.detectors.primary_person import PrimaryTracker, iou
+from focuscam.detectors.primary_person import (
+    MASK,
+    PrimaryFaceDetector,
+    PrimaryTracker,
+    iou,
+)
 from focuscam.settings import Settings
 
 ME: Box = (0.40, 0.30, 0.60, 0.70)
@@ -221,3 +229,104 @@ def test_flag_stays_while_yolo_sees_two(tracker: PrimaryTracker) -> None:
     tracker.observe(people(ME, at=2.0), 2.0)
     assert tracker.scan([ME], 2.0) == 0
     assert not tracker.accompanied
+
+
+def detector_for(
+    config: Settings, world: World
+) -> tuple[PrimaryFaceDetector, FakeFace, FakeFace]:
+    """Bộ nhận mặt người chính với hai bộ giả cùng đọc một cảnh."""
+    follower, scanner = FakeFace(world), FakeFace(world, 3)
+    tracker = PrimaryTracker(config.primary_person, ABSENT_S)
+    return (
+        PrimaryFaceDetector(follower, scanner, tracker, config.primary_person),
+        follower,
+        scanner,
+    )
+
+
+def run(
+    detector: PrimaryFaceDetector, world: World, frames: int, start: int = 0
+) -> list[FaceDetection | None]:
+    """Cho `frames` khung liên tiếp, 33 ms một khung."""
+    return [detector.detect(world.frame(), (start + i) * 33) for i in range(frames)]
+
+
+def who(face: FaceDetection | None) -> Box | None:
+    """Hộp chuẩn hóa của mặt đã nhận."""
+    return None if face is None else face_box(face.points, WIDTH, HEIGHT)
+
+
+def test_leave_and_return(config: Settings) -> None:
+    world = World(("me", ME), ("big", BIG))
+    detector, _, _ = detector_for(config, world)
+    world.people = {"me": ME}
+    run(detector, world, 15)
+    world.people = {"me": ME, "big": BIG}
+    run(detector, world, 15, 15)
+    del world.people["me"]
+    away = run(detector, world, 60, 30)
+    assert all(who(f) != pytest.approx(BIG) for f in away if f)
+    world.people["me"] = ME
+    back = run(detector, world, 5, 90)
+    assert who(back[0]) == pytest.approx(ME) or who(back[1]) == pytest.approx(ME)
+    assert all(who(f) == pytest.approx(ME) for f in back[1:])
+
+
+def test_alone_frame_is_untouched(config: Settings) -> None:
+    world = World(("me", ME))
+    world.people = {"me": ME}
+    detector, follower, _ = detector_for(config, world)
+    for i in range(30):
+        frame = world.frame()
+        assert who(detector.detect(frame, i * 33)) == pytest.approx(ME)
+        assert follower.frames[-1] is frame
+
+
+def test_mask_spares_the_user(config: Settings) -> None:
+    me: Box = (0.375, 0.3, 0.625, 0.7)  # 480–800 × 216–504 pixel
+    other: Box = (0.5, 0.3, 0.75, 0.7)  # Chồng 40% lên hộp của me
+    world = World(("me", me), ("other", other))
+    detector, follower, scanner = detector_for(config, world)
+    world.people = {"me": me}
+    run(detector, world, 1)
+    world.people = {"me": me, "other": other}
+    frame = world.frame()
+    for i in range(1, 12):
+        frame = world.frame()
+        before = frame.copy()
+        detector.detect(frame, i * 33)
+        if scanner.calls == 2:
+            break
+    assert (frame == before).all()
+    expected = before.copy()
+    expected[144:576, 560:1040] = MASK  # Hộp của other nới 25% mỗi phía
+    expected[216:504, 480:800] = before[216:504, 480:800]
+    assert (follower.frames[-1] == expected).all()
+
+
+def test_scan_rhythm(config: Settings) -> None:
+    world = World(("me", ME), ("big", BIG))
+    detector, _, scanner = detector_for(config, world)
+    world.people = {"me": ME}
+    run(detector, world, 60)
+    assert scanner.calls == 6
+    world.people = {"me": ME, "big": BIG}
+    run(detector, world, 20, 60)
+    del world.people["me"]
+    before = scanner.calls
+    run(detector, world, 60, 80)
+    assert scanner.calls - before <= 12
+
+
+def test_close_releases_both(config: Settings) -> None:
+    follower, scanner = Mock(), Mock()
+    follower.close.side_effect = RuntimeError("hỏng")
+    detector = PrimaryFaceDetector(
+        follower,
+        scanner,
+        PrimaryTracker(config.primary_person, ABSENT_S),
+        config.primary_person,
+    )
+    with pytest.raises(RuntimeError):
+        detector.close()
+    scanner.close.assert_called_once()

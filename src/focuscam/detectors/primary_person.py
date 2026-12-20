@@ -5,8 +5,11 @@ from math import hypot
 
 from ..settings import PrimarySettings
 from ..utils.one_euro import OneEuroFilter
+from .base import Frame
+from .face import FaceDetection, FaceDetector, face_box
 from .observations import Box, Point, Pose, Sighting
 
+MASK = 127  # Xám giữa, không giống da hay nền nên bộ bám không thấy mặt
 CONTAINED = 0.8  # Hộp person nằm trong hộp người dùng quá tỉ lệ này là hộp trùng
 HALF_DIAGONAL = hypot(0.5, 0.5)  # Từ giữa khung tới góc, tọa độ chuẩn hóa
 
@@ -43,7 +46,7 @@ class PrimaryTracker:
         self.present = False  # Khung này thấy mặt người dùng
         self.accompanied = False  # Cờ "đang có người khác"
         self.other_faces: tuple[Box, ...] = ()  # Từ lần quét gần nhất
-        self.rescan = False  # Xin quét ở khung sau
+        self.rescan = True  # Xin quét ở khung sau; khung đầu luôn quét
         self._asked = False  # Đã xin quét kể từ lượt quét định kỳ trước
         self._filters: tuple[OneEuroFilter, ...] = ()
         self._seen_at = 0.0
@@ -189,3 +192,65 @@ class PrimaryTracker:
             user is None or b is user or _overlap(b, user) < CONTAINED * _area(b)
             for b in boxes
         )
+
+
+class PrimaryFaceDetector:
+    """Một bộ bám người dùng mỗi khung, một bộ quét mặt khác theo nhịp."""
+
+    def __init__(
+        self,
+        follower: FaceDetector,
+        scanner: FaceDetector,
+        tracker: PrimaryTracker,
+        config: PrimarySettings,
+    ) -> None:
+        self._follower, self._scanner = follower, scanner
+        self._tracker, self._cfg = tracker, config
+        self._wait = 0  # Số khung nữa tới lượt quét định kỳ
+
+    def detect(self, frame: Frame, timestamp_ms: int) -> FaceDetection | None:
+        """Quét nếu đến lượt, che mặt người khác, rồi bám người dùng."""
+        now, tracker = timestamp_ms / 1000, self._tracker
+        height, width = frame.shape[:2]
+        if self._wait <= 0 or tracker.rescan:
+            found = self._scanner.detect_all(frame, timestamp_ms)
+            boxes = (face_box(f.points, width, height) for f in found)
+            tracker.scan([b for b in boxes if b is not None], now)
+            self._wait = self._cfg.scan_every_n
+        self._wait -= 1
+        face = self._follower.detect(self._masked(frame), timestamp_ms)
+        box = None if face is None else face_box(face.points, width, height)
+        return face if tracker.follow(box, now) else None
+
+    def close(self) -> None:
+        """Đóng cả hai bộ, bộ bám lỗi cũng không bỏ sót bộ quét."""
+        try:
+            self._follower.close()
+        finally:
+            self._scanner.close()
+
+    def _masked(self, frame: Frame) -> Frame:
+        """Bản sao tô xám mặt người khác; không có ai để che thì giữ nguyên ảnh."""
+        others = self._tracker.other_faces
+        if not others:
+            return frame
+        height, width = frame.shape[:2]
+        size = (width, height)
+        masked = frame.copy()
+        for x1, y1, x2, y2 in others:
+            mx = (x2 - x1) * self._cfg.mask_margin
+            my = (y2 - y1) * self._cfg.mask_margin
+            masked[_area_of((x1 - mx, y1 - my, x2 + mx, y2 + my), size)] = MASK
+        if self._tracker.anchor is not None:  # Người dùng luôn nguyên vẹn
+            user = _area_of(self._tracker.anchor, size)
+            masked[user] = frame[user]
+        return masked
+
+
+def _area_of(box: Box, size: tuple[int, int]) -> tuple[slice, slice]:
+    """Chỉ số (hàng, cột) của hộp chuẩn hóa, cắt trong khung."""
+    (x1, y1, x2, y2), (w, h) = box, size
+    return (
+        slice(max(round(y1 * h), 0), min(round(y2 * h), h)),
+        slice(max(round(x1 * w), 0), min(round(x2 * w), w)),
+    )

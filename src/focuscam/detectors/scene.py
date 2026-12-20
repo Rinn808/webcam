@@ -4,8 +4,6 @@ from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import replace
 
-import numpy as np
-
 from ..activity.config import SensorSettings
 from ..features.geometry import Points
 from ..features.mouth import LIPS
@@ -16,13 +14,14 @@ from .observations import Hand, ObjectBox, Pose, Scene
 
 def with_face(scene: Scene, points: Points, width: int, height: int) -> Scene:
     """Đưa vùng mặt và tâm môi về tọa độ chuẩn hóa của các detector."""
-    if len(points) <= max(LIPS) or not np.isfinite(points[:, :2]).all():
+    # Nhập tại đây để main.py không nạp mediapipe khi dựng cảnh
+    from .face import face_box
+
+    box = face_box(points, width, height) if len(points) > max(LIPS) else None
+    if box is None:
         return scene
-    xy = points[:, :2] / [width, height]
-    x1, y1 = xy.min(axis=0)
-    x2, y2 = xy.max(axis=0)
-    x, y = xy[LIPS].mean(axis=0)
-    return replace(scene, face_box=(x1, y1, x2, y2), mouth=(x, y))
+    x, y = (points[LIPS, :2] / [width, height]).mean(axis=0)
+    return replace(scene, face_box=box, mouth=(x, y))
 
 
 class SceneDetector:
