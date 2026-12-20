@@ -1,9 +1,10 @@
-"""Dáng và hộp person nào là của người dùng, xét theo vị trí trong ảnh."""
+"""Dáng, hộp person, tay và vật nào là của người dùng, xét theo vị trí trong ảnh."""
 
 from collections.abc import Sequence
-from math import dist, hypot
+from math import dist, hypot, inf
 
-from .observations import Box, Point, Pose, Scene, Sighting
+from ..activity.geometry import gap
+from .observations import Box, Hand, ObjectBox, Point, Pose, Scene, Sighting
 
 Shoulders = tuple[Point, float]  # Điểm giữa hai vai và bề rộng vai
 
@@ -85,6 +86,53 @@ def own_person(
         return max(held, key=lambda i: area(boxes[i]), default=None)
     scores = {i: s for i in free if (s := iou(boxes[i], last)) >= min_iou}
     return max(scores, key=lambda i: scores[i], default=None)
+
+
+def wrists_of(poses: Sequence[Pose]) -> list[Point]:
+    """Mọi cổ tay thấy được trong các dáng."""
+    return [w for pose in poses for w in pose.wrists if w]
+
+
+def own_hands(
+    hands: Sequence[Hand],
+    mine: Pose | None,
+    others: Sequence[Pose],
+    my_box: Box | None,
+    other_boxes: Sequence[Box],
+    distance: float,
+) -> tuple[Hand, ...]:
+    """Tay gần cổ tay trong dáng của người dùng hơn cổ tay của mọi người khác.
+
+    Không gần cổ tay nào thì phải nằm trong `my_box` và ngoài mọi `other_boxes`.
+    """
+
+    def is_mine(hand: Hand) -> bool:
+        wrist = hand.points[0]
+        me, them = (
+            min((dist(wrist, w) for w in wrists_of(poses)), default=inf)
+            for poses in ((mine,) if mine else (), others)
+        )
+        if min(me, them) <= distance:
+            return me < them
+        spot = (*wrist, *wrist)
+        return (
+            my_box is not None
+            and holds(my_box, spot)
+            and not any(holds(b, spot) for b in other_boxes)
+        )
+
+    return tuple(h for h in hands if is_mine(h))
+
+
+def own_objects(
+    objects: Sequence[ObjectBox], mine: Sequence[Box], others: Sequence[Box]
+) -> tuple[ObjectBox, ...]:
+    """Bỏ vật gần mặt hoặc cổ tay người khác hơn; gần như nhau thì giữ."""
+
+    def nearest(box: Box, places: Sequence[Box]) -> float:
+        return min((gap(box, p) for p in places), default=inf)
+
+    return tuple(o for o in objects if nearest(o.box, mine) <= nearest(o.box, others))
 
 
 def whole_scene(sighting: Sighting) -> Scene:

@@ -7,14 +7,15 @@ from ..detectors.observations import Box, Point, Pose, Scene
 from .config import ActivitySettings
 
 
-def _gap(a: Box, b: Box) -> float:
+def gap(a: Box, b: Box) -> float:
+    """Khoảng cách giữa hai hộp, bằng 0 khi chạm nhau."""
     dx = max(a[0] - b[2], b[0] - a[2], 0.0)
     dy = max(a[1] - b[3], b[1] - a[3], 0.0)
     return hypot(dx, dy)
 
 
 def _near(point: Point, box: Box, distance: float) -> bool:
-    return _gap((*point, *point), box) <= distance
+    return gap((*point, *point), box) <= distance
 
 
 def head_drop(pose: Pose | None) -> float | None:
@@ -65,7 +66,7 @@ def contacts(scene: Scene, cfg: ActivitySettings, foods: set[str]) -> Contacts:
         if obj.label == "book":
             cue.book = max(cue.book, obj.confidence)
         if obj.label == "cell phone" and (
-            held or (face and _gap(face, obj.box) <= cfg.phone_face_distance)
+            held or (face and gap(face, obj.box) <= cfg.phone_face_distance)
         ):
             cue.phone = max(cue.phone, obj.confidence)
         if obj.label in ("cup", "bottle"):

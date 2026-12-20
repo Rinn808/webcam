@@ -10,7 +10,7 @@ from focuscam.analysis import AnalysisResult, FaceAnalysis
 from focuscam.behavior.monitor import BehaviorMonitor
 from focuscam.calibration.session import Calibrator
 from focuscam.detectors.face import FaceDetection
-from focuscam.detectors.observations import Box, Hand, ObjectBox, Pose
+from focuscam.detectors.observations import Box, Hand, ObjectBox, Point, Pose
 from focuscam.detectors.primary_person import PrimaryFaceDetector, PrimaryTracker
 from focuscam.detectors.scene import SceneDetector
 from focuscam.features.extractor import FrameFeatures
@@ -33,6 +33,7 @@ class World:
         self.shoulders: dict[str, float] = {}  # Vai hẹp lại khi ngồi nghiêng
         self.hands: tuple[Hand, ...] = ()
         self.objects: tuple[ObjectBox, ...] = ()  # Ngoài các hộp person
+        self.noise = 0.0  # Độ lệch chuẩn khi đọc mốc dáng
 
     def enter(self, name: str, face: Box) -> None:
         """Vào khung với cả mặt và thân."""
@@ -101,11 +102,14 @@ def _area(box: Box) -> float:
 
 
 def _detection(box: Box) -> FaceDetection:
-    """Hai điểm góc đủ để suy ra hộp mặt."""
-    corners = np.array(
-        [[box[0] * WIDTH, box[1] * HEIGHT], [box[2] * WIDTH, box[3] * HEIGHT]]
-    )
-    return FaceDetection(corners, None, None, None)
+    """Hai điểm góc để suy ra hộp mặt, các điểm còn lại ở miệng."""
+    points = np.array([box[:2], box[2:], *[mouth(box)] * 13]) * [WIDTH, HEIGHT]
+    return FaceDetection(points, None, None, None)
+
+
+def mouth(face: Box) -> Point:
+    """Miệng ở ba phần tư chiều cao mặt."""
+    return (face[0] + face[2]) / 2, face[1] + 0.75 * (face[3] - face[1])
 
 
 def body_pose(face: Box, shoulders: float = 1.0) -> Pose:
@@ -137,20 +141,33 @@ class Inline(Executor):
 
 
 def scene_for(world: World, config: Settings) -> SceneDetector:
-    """SceneDetector thật; dáng chỉ thấy một người, như PoseDetector."""
+    """SceneDetector thật; một dáng và hai tay, nhiều hơn khi có người khác."""
+    rng = np.random.default_rng(0)
 
     def reads(value: Callable[[], object]) -> Mock:
         return Mock(**{"detect.side_effect": lambda *_: value()})
 
+    def shaken(point: Point | None) -> Point | None:
+        return point and tuple(rng.normal(point, world.noise))
+
+    def poses(count: int) -> tuple[Pose, ...]:
+        seen = [
+            body_pose(face, world.shoulders.get(name, 1.0))
+            for name, face in list(world.bodies.items())[:count]
+        ]
+        return tuple(
+            Pose(
+                shaken(p.nose),
+                *(tuple(map(shaken, x)) for x in (p.shoulders, p.elbows, p.wrists)),
+            )
+            for p in seen
+        )
+
+    most = config.primary_person
     return SceneDetector(
         config.sensors,
-        reads(
-            lambda: tuple(
-                body_pose(face, world.shoulders.get(name, 1.0))
-                for name, face in list(world.bodies.items())[:1]
-            )
-        ),
-        reads(lambda: world.hands),
+        reads(lambda: poses(1)),
+        reads(lambda: world.hands[:2]),
         reads(
             lambda: (
                 *(ObjectBox("person", 0.9, body_box(f)) for f in world.bodies.values()),
@@ -158,6 +175,10 @@ def scene_for(world: World, config: Settings) -> SceneDetector:
             )
         ),
         Inline(),
+        (
+            reads(lambda: poses(most.max_poses)),
+            reads(lambda: world.hands[: most.max_hands]),
+        ),
     )
 
 
@@ -171,6 +192,7 @@ class Desk:
         monitor: BehaviorMonitor | None = None,
     ) -> None:
         self.world = World()
+        self.features = features
         cfg = config.primary_person
         self.tracker = PrimaryTracker(cfg, config.behavior.absent_s)
         self.analysis = FaceAnalysis(
@@ -180,7 +202,7 @@ class Desk:
                 self.tracker,
                 cfg,
             ),
-            Mock(**{"extract.side_effect": lambda face, *_: face and features}),
+            Mock(**{"extract.side_effect": lambda face, *_: face and self.features}),
             Calibrator(config.calibration),
             None,
             False,

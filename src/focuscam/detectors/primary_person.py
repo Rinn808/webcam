@@ -17,10 +17,13 @@ from .ownership import (
     iou,
     offset,
     overlap,
+    own_hands,
+    own_objects,
     own_person,
     own_pose,
     shoulders_of,
     whole_scene,
+    wrists_of,
 )
 
 if TYPE_CHECKING:  # Chỉ để chú thích kiểu, không nạp mediapipe
@@ -123,14 +126,29 @@ class PrimaryTracker:
         pose, person = self._body(sighting)
         if not self.accompanied:
             return scene
-        return replace(
-            scene,
-            pose=pose,
-            hands=scene.hands if self.present or pose is not None else (),
-            objects=tuple(
-                o for o in scene.objects if o.label != "person" or o is person
-            ),
+        others = [p for p in sighting.poses if p is not pose]
+        my_box = person.box if person else None
+        boxes = [o.box for o in sighting.objects if o.label == "person"]
+        hands = own_hands(
+            sighting.hands,
+            pose,
+            others,
+            my_box,
+            [b for b in boxes if my_box is None or not self._same_person(b, my_box)],
+            self._cfg.hand_wrist_distance,
         )
+        mine = wrists_of([pose] if pose else []) + [h.points[0] for h in hands]
+        dropped = [h.points[0] for h in sighting.hands if h not in hands]
+        near = [(*w, *w) for w in mine]
+        if self.anchor and (self.present or pose or person):
+            near.append(self.anchor)
+        things = own_objects(
+            [o for o in sighting.objects if o.label != "person"],
+            near,
+            [*self.other_faces, *((*w, *w) for w in wrists_of(others) + dropped)],
+        )
+        objects = (person, *things) if person else things
+        return replace(scene, pose=pose, hands=hands, objects=objects)
 
     def _body(self, sighting: Sighting) -> tuple[Pose | None, ObjectBox | None]:
         """Dáng và hộp person của người dùng, đồng thời nhớ lại chỗ ngồi."""

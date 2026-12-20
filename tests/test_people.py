@@ -1,13 +1,14 @@
 """Kịch bản nhiều người qua cả luồng phân tích và bộ luật thật."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from conftest import FakeClock
-from world import FPS, Desk, body_box, body_pose
+from world import FPS, Desk, body_box, body_pose, mouth
 
 from focuscam.analysis import AnalysisResult
-from focuscam.detectors.observations import Box, ObjectBox
+from focuscam.detectors.observations import Box, Hand, ObjectBox, Point
 from focuscam.features.extractor import FrameFeatures
 from focuscam.settings import Settings
 
@@ -231,3 +232,86 @@ def test_analysis_passes_the_flag(desk: Desk) -> None:
         desk.run(1 / FPS)
         assert scene.crowded == desk.tracker.accompanied
     assert scene.crowded is True
+
+
+def hand(wrist: Point, fingers: Point) -> Hand:
+    """Cổ tay ở một chỗ, mọi điểm khác ở đầu ngón."""
+    return Hand((wrist, *(fingers,) * 20))
+
+
+def act(
+    desk: Desk, face: Box, side: int, thing: str | None, where: str
+) -> list[AnalysisResult]:
+    """5 giây người có mặt `face` dùng tay phía `side`; người dùng cúi và nhai."""
+    x, y = (face[0] + face[2]) / 2, mouth(face)[1]
+    w, features = face[2] - face[0], desk.features
+    places = {"low": (x + 0.8 * side * w, 0.9), "mouth": (x, y), "cheek": (x, y - 0.1)}
+    px, py = places["low" if where == "writing" else where]
+    if thing:
+        box = (px - 0.02, py - 0.03, px + 0.02, py + 0.03)
+        desk.world.objects = (ObjectBox(thing, 0.9, box),)
+    results = []
+    for i in range(5 * FPS):
+        slide = 0.01 * abs(i % 30 - 15) / 15 if where == "writing" else 0
+        desk.world.hands = (hand((px + slide, py + 0.05), (px + slide, py)),)
+        chew = 0.06 * (i // 8 % 2)
+        desk.features = replace(
+            features, pitch=features.pitch + 13, mar=features.mar + chew
+        )
+        results += desk.run(1 / FPS)
+    return results
+
+
+@pytest.mark.parametrize(
+    ("thing", "where", "expected"),
+    [
+        ("cell phone", "low", "USING_PHONE"),
+        ("apple", "mouth", "EATING"),
+        ("cup", "mouth", "DRINKING"),
+        (None, "cheek", "HAND_ON_FACE"),
+        (None, "writing", "WRITING"),
+        ("book", "low", "READING"),
+    ],
+)
+def test_neighbour_gestures_are_ignored(
+    small_desk: Desk, thing: str | None, where: str, expected: str
+) -> None:
+    desk, neighbour = small_desk, NEIGHBOURS[0]
+    desk.world.enter("near", neighbour)
+    desk.run(2)
+    assert desk.tracker.accompanied
+    theirs = act(desk, neighbour, 1, thing, where)
+    assert labels(theirs)[-1] == "WORKING_SCREEN"
+    scene = theirs[-1].scene
+    assert scene.hands == ()
+    assert [o.box for o in scene.objects] == [body_box(ME_SMALL)]
+    mine = act(desk, ME_SMALL, -1, thing, where)
+    assert desk.tracker.accompanied
+    assert labels(mine)[-1] == expected
+
+
+def test_neighbour_drinks_while_i_rest_my_chin(small_desk: Desk) -> None:
+    """Cốc trong tay họ không biến tay chống cằm của tôi thành uống nước."""
+    desk, neighbour = small_desk, NEIGHBOURS[0]
+    desk.world.enter("near", neighbour)
+    desk.run(2)
+    (mx, my), (nx, ny) = mouth(ME_SMALL), mouth(neighbour)
+    chin = hand((mx, my + 0.12), (mx, my))
+    desk.world.hands = (hand((nx, ny + 0.05), (nx, ny)), chin)
+    cup = ObjectBox("cup", 0.9, (nx - 0.02, ny - 0.03, nx + 0.02, ny + 0.03))
+    desk.world.objects = (cup,)
+    last = desk.run(5)[-1]
+    assert labels([last]) == ["HAND_ON_FACE"]
+    assert last.scene.hands == (chin,)
+
+
+def test_pose_noise_does_not_trigger(desk: Desk) -> None:
+    """Nhận hai dáng làm mốc rung gấp 8 lần; nửa sau quay đi để xét cả ngủ gục."""
+    desk.world.enter("big", BIG)
+    desk.run(2)
+    desk.world.noise = 0.0103
+    seen = labels(desk.run(30))
+    del desk.world.people["me"]
+    last = desk.run(30)
+    assert desk.tracker.accompanied and last[-1].scene.pose is not None
+    assert not {"SLEEPING", "STRETCHING"} & {*seen, *labels(last)}
