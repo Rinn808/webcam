@@ -16,6 +16,7 @@ from focuscam.detectors.observations import (
 )
 from focuscam.detectors.ownership import (
     Shoulders,
+    follow_others,
     own_hands,
     own_objects,
     own_person,
@@ -67,6 +68,20 @@ def test_own_pose(
     assert own_pose(poses, ME, shoulders) == expected
 
 
+@pytest.mark.parametrize(
+    ("poses", "expected"),
+    [
+        ([torso(0.62)], None),  # Gần chỗ người khác (0,7) hơn
+        ([torso(0.58)], 0),
+        ([torso(0.62), torso(0.45)], 1),
+        ([torso(0.25, 0.1)], 0),  # Vai trông hẹp vẫn theo bề rộng của người dùng
+        ([torso(0.19)], None),  # Quá một bề rộng vai
+    ],
+)
+def test_own_pose_beside_somebody(poses: list[Pose], expected: int | None) -> None:
+    assert own_pose(poses, ME, LAST, [(0.7, 0.8), (0.95, 0.8)]) == expected
+
+
 SEAT: Box = (0.3, 0.2, 0.7, 1.0)
 
 
@@ -87,6 +102,31 @@ def test_own_person(
     boxes: list[Box], last: Box | None, others: tuple[Box, ...], expected: int | None
 ) -> None:
     assert own_person(boxes, ME, last, others, 0.3) == expected
+
+
+@pytest.mark.parametrize(
+    ("x", "expected"),
+    [(0.42, None), (0.38, 0)],  # Chỗ người dùng từ 0,3, chỗ người khác từ 0,5
+)
+def test_own_person_beside_somebody(x: float, expected: int | None) -> None:
+    boxes, other = [(x, 0.2, x + 0.4, 1.0)], (0.5, 0.2, 0.9, 1.0)
+    assert own_person(boxes, ME, SEAT, (), 0.3, [other]) == expected
+
+
+@pytest.mark.parametrize(
+    ("seen", "moved"),
+    [
+        ([1.0], (1.0, 5.0)),
+        ([4.0, 5.5], (0.0, 5.5)),  # Chỗ 5 theo thân gần nhất
+        ([2.4], (0.0, 5.0)),  # Xa quá 2
+        ([6.8], (0.0, 5.0)),  # Gần chỗ người dùng hơn
+        ([], (0.0, 5.0)),
+    ],
+)
+def test_follow_others(seen: list[float], moved: tuple[float, ...]) -> None:
+    """Chỗ người khác ở 0 và 5, chỗ người dùng ở 8."""
+    spots = (0.0, 5.0)
+    assert follow_others(spots, 8.0, seen, lambda a, b: abs(a - b), 2.0) == moved
 
 
 def wrists(*points: Point) -> Pose:
@@ -364,6 +404,33 @@ def test_seat_is_remembered_while_alone(tracker: PrimaryTracker) -> None:
     for x in (0.65, 0.49):  # Cờ bật thì không trôi theo dáng nữa
         shifted = tracker.own(Sighting(poses=(torso(x),)))
     assert shifted.pose is None
+
+
+def test_neighbour_spot_lasts_until_the_flag_drops(tracker: PrimaryTracker) -> None:
+    """Lượt không thấy thân họ vẫn nhớ chỗ cũ; cờ tắt thì quên."""
+    # Cách chỗ tôi 0,2 và chỗ FAR 0,15; IoU với hộp tôi 0,47 và hộp FAR 0,56
+    person = ObjectBox("person", 0.9, (0.1, 0.3, 0.55, 1.0))
+    between = Sighting((torso(0.3),), (), (person,))
+    tracker.scan([ME, FAR], 0.1)
+    tracker.own(sighting(ME, FAR))
+    tracker.own(sighting(ME))
+    tracker.scan([], 0.2)
+    assert tracker.own(between) == Scene()
+    tracker.scan([ME], 0.3)
+    assert not tracker.accompanied
+    tracker.own(sighting(ME))
+    tracker.follow(None, 0.4)
+    two_people(tracker, ME, FAR)
+    assert tracker.own(between) == Scene(torso(0.3), objects=(person,))
+
+
+def test_my_torso_is_not_a_neighbour(tracker: PrimaryTracker) -> None:
+    """Thấy mặt tôi mà dáng khuất mũi thì không rõ của ai, đừng nhớ thành người khác."""
+    tracker.own(sighting(ME))
+    tracker.scan([ME, BIG], 0.1)
+    tracker.own(Sighting((replace(body_pose(ME), nose=None),)))
+    tracker.scan([BIG], 0.2)
+    assert tracker.own(Sighting((body_pose(ME),))).pose == body_pose(ME)
 
 
 def test_visitor_does_not_capture_the_seat(tracker: PrimaryTracker) -> None:

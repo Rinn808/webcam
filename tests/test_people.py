@@ -129,6 +129,56 @@ def test_absent_beside_hidden_face(
     assert set(seen[first:]) == {"ABSENT"}
 
 
+@pytest.mark.parametrize(
+    "neighbour",
+    [
+        (0.56, 0.31, 0.68, 0.59),  # Cùng cỡ, hai vai chồng nhau hơn một phần tư
+        (0.467, 0.24, 0.647, 0.66),  # To 1,5 và 2 lần, hộp che 81% hộp của tôi
+        (0.515, 0.17, 0.755, 0.73),
+    ],
+)
+def test_absent_when_neighbour_covers_the_seat(
+    small_desk: Desk, neighbour: Box
+) -> None:
+    """Người ngồi lấn vào chỗ tôi, khuất mặt, không bị coi là tôi."""
+    desk = small_desk
+    desk.world.enter("near", neighbour)
+    desk.run(5)
+    del desk.world.people["near"]
+    assert labels(desk.run(2))[-1] == "WORKING_SCREEN"
+    desk.world.leave("me")
+    seen = labels(desk.run(25))
+    first = seen.index("ABSENT")
+    assert 3 <= first / FPS <= 4.5
+    assert set(seen[first:]) == {"ABSENT"}
+
+
+def test_neighbour_shifts_into_the_seat(small_desk: Desk) -> None:
+    """Tôi đã đi, người cạnh khuất mặt và nhích dần tới đúng chỗ tôi."""
+    desk = small_desk
+    x1, y1, x2, y2 = NEIGHBOURS[0]
+    desk.world.enter("near", NEIGHBOURS[0])
+    desk.run(2)
+    desk.world.leave("me")
+    del desk.world.people["near"]
+    assert labels(desk.run(5))[-1] == "ABSENT"
+    for i in range(1, 17):
+        desk.world.bodies["near"] = (x1 - 0.02 * i, y1, x2 - 0.02 * i, y2)
+        assert set(labels(desk.run(1))) == {"ABSENT"}
+
+
+def test_sideways_lean_beside_a_visitor(small_desk: Desk) -> None:
+    """Ngồi nghiêng nên vai trông hẹp, quay đi và nghiêng xa khỏi khách."""
+    desk = small_desk
+    desk.world.enter("visitor", VISITOR)
+    desk.run(2)
+    del desk.world.people["me"]
+    desk.world.shoulders["me"] = 0.5
+    x1, y1, x2, y2 = ME_SMALL
+    desk.world.bodies["me"] = (x1 + 0.2, y1, x2 + 0.2, y2)
+    assert "ABSENT" not in labels(desk.run(10))
+
+
 def test_overlapping_neighbour_is_not_adopted(small_desk: Desk) -> None:
     """Hộp người ngồi lấn trước camera che 81% hộp của tôi: vẫn là hai người."""
     desk = small_desk

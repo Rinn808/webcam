@@ -2,17 +2,18 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
-from math import hypot
+from math import dist, hypot
 from typing import TYPE_CHECKING
 
 from ..settings import PrimarySettings
 from ..utils.one_euro import OneEuroFilter
 from .base import Frame
-from .observations import Box, ObjectBox, Pose, Scene, Sighting, face_box
+from .observations import Box, ObjectBox, Point, Pose, Scene, Sighting, face_box
 from .ownership import (
     Shoulders,
     area,
     center,
+    follow_others,
     holds,
     iou,
     offset,
@@ -64,6 +65,11 @@ class PrimaryTracker:
     def _forget_body(self) -> None:
         self._shoulders: Shoulders | None = None  # Chỗ cuối, bề rộng lớn nhất
         self._person: Box | None = None  # Hộp person của người dùng, lần cuối
+        self._forget_others()
+
+    def _forget_others(self) -> None:
+        self._their_shoulders: tuple[Point, ...] = ()  # Giữa hai vai người khác
+        self._their_boxes: tuple[Box, ...] = ()
 
     def observe(self, sighting: Sighting, now: float) -> None:
         """Nhận dáng, tay và vật của khung này; gọi trước scan và follow."""
@@ -125,10 +131,15 @@ class PrimaryTracker:
         scene = whole_scene(sighting)
         pose, person = self._body(sighting)
         if not self.accompanied:
+            self._forget_others()
             return scene
         others = [p for p in sighting.poses if p is not pose and not self._is_me(p)]
         my_box = person.box if person else None
         boxes = [o.box for o in sighting.objects if o.label == "person"]
+        # Không thấy cả mũi lẫn dáng của tôi thì dáng ấy có thể chính là tôi
+        self._remember_others(
+            [p for p in others if p.nose or pose or not self.present], boxes
+        )
         hands = own_hands(
             sighting.hands,
             pose,
@@ -159,13 +170,16 @@ class PrimaryTracker:
         poses = [p for p in sighting.poses if not self._is_strangers(p, near)]
         persons = [o for o in sighting.objects if o.label == "person"]
         boxes = [o.box for o in persons]
-        i = own_pose(poses, near, None if seen else self._shoulders)
+        i = own_pose(
+            poses, near, None if seen else self._shoulders, self._their_shoulders
+        )
         j = own_person(
             boxes,
             near,
             None if seen else self._person,
             () if seen else self.other_faces,
             self._cfg.min_iou,
+            self._their_boxes,
         )
         pose = None if i is None else poses[i]
         person = None if j is None else persons[j]
@@ -182,6 +196,37 @@ class PrimaryTracker:
             if sure and not any(holds(person.box, f) for f in self.other_faces):
                 self._person = person.box
         return pose, person
+
+    def _remember_others(self, poses: list[Pose], boxes: list[Box]) -> None:
+        """Nhớ thân người khác; mất mặt người dùng thì chỉ dời chỗ đã nhớ theo họ."""
+        if self.anchor is None:
+            return
+        shoulders = [s[0] for p in poses if (s := shoulders_of(p))]
+        least = self._cfg.min_iou
+        if self.present:
+            # So với hộp đã nhớ: hộp người ngồi lấn có thể to hơn và chứa cả mặt tôi
+            i = own_person(boxes, self.anchor, self._person or self.anchor, (), least)
+            mine = self.anchor if i is None else boxes[i]
+            theirs = tuple(b for b in boxes if self._is_theirs(b, mine))
+            self._their_shoulders = tuple(shoulders) or self._their_shoulders
+            self._their_boxes = theirs or self._their_boxes
+            return
+        if self._shoulders:
+            self._their_shoulders = follow_others(
+                self._their_shoulders,
+                self._shoulders[0],
+                shoulders,
+                dist,
+                self._shoulders[1],
+            )
+        if self._person:
+            self._their_boxes = follow_others(
+                self._their_boxes,
+                self._person,
+                boxes,
+                lambda a, b: 1 - iou(a, b),
+                1 - least,
+            )
 
     def _is_strangers(self, pose: Pose, near: Box) -> bool:
         """Mũi nằm ở mặt người khác và gần mặt đó hơn mặt người dùng."""

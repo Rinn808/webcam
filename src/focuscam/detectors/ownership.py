@@ -1,11 +1,13 @@
 """Dáng, hộp person, tay và vật nào là của người dùng, xét theo vị trí trong ảnh."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from math import dist, hypot, inf
+from typing import TypeVar
 
 from ..activity.geometry import gap
 from .observations import Box, Hand, ObjectBox, Point, Pose, Scene, Sighting
 
+T = TypeVar("T")
 Shoulders = tuple[Point, float]  # Điểm giữa hai vai và bề rộng vai
 
 
@@ -53,9 +55,15 @@ def shoulders_of(pose: Pose) -> Shoulders | None:
 
 
 def own_pose(
-    poses: Sequence[Pose], near: Box, shoulders: Shoulders | None
+    poses: Sequence[Pose],
+    near: Box,
+    shoulders: Shoulders | None,
+    others: Sequence[Point] = (),
 ) -> int | None:
-    """Dáng có vai gần `shoulders` nhất; không có `shoulders` thì xét mũi và mặt."""
+    """Dáng có vai gần `shoulders` nhất; không có `shoulders` thì xét mũi và mặt.
+
+    Dáng có vai gần một chỗ trong `others` hơn bị loại.
+    """
     gaps: dict[int, float] = {}
     for i, pose in enumerate(poses):
         if shoulders is None:
@@ -63,8 +71,9 @@ def own_pose(
                 gaps[i] = away
         elif found := shoulders_of(pose):
             away = dist(found[0], shoulders[0])
-            # Vai hẹp hơn mới là ngưỡng: người ngồi sát mà to hơn vẫn ở ngoài
-            if away <= min(found[1], shoulders[1]):
+            # Chưa nhớ ai thì vai hẹp hơn là ngưỡng: người to ngồi sát vẫn ở ngoài
+            limit = shoulders[1] if others else min(found[1], shoulders[1])
+            if away <= limit and all(away < dist(found[0], o) for o in others):
                 gaps[i] = away
     return min(gaps, key=lambda i: gaps[i], default=None)
 
@@ -75,17 +84,48 @@ def own_person(
     last: Box | None,
     other_faces: Sequence[Box],
     min_iou: float,
+    others: Sequence[Box] = (),
 ) -> int | None:
     """Hộp chồng lên `last` nhiều nhất; không có `last` thì hộp lớn nhất chứa mặt.
 
-    Hộp chứa tâm một mặt trong `other_faces` bị loại.
+    Hộp chứa tâm một mặt trong `other_faces`, hay chồng lên một hộp trong `others`
+    nhiều hơn lên `last`, bị loại.
     """
     free = [i for i, b in enumerate(boxes) if not any(holds(b, f) for f in other_faces)]
     if last is None:
         held = [i for i in free if holds(boxes[i], near)]
         return max(held, key=lambda i: area(boxes[i]), default=None)
-    scores = {i: s for i in free if (s := iou(boxes[i], last)) >= min_iou}
+    scores = {
+        i: s
+        for i in free
+        if (s := iou(boxes[i], last)) >= min_iou
+        and all(s > iou(boxes[i], o) for o in others)
+    }
     return max(scores, key=lambda i: scores[i], default=None)
+
+
+def follow_others(
+    spots: Sequence[T],
+    mine: T,
+    seen: Sequence[T],
+    away: Callable[[T, T], float],
+    limit: float,
+) -> tuple[T, ...]:
+    """Dời mỗi chỗ trong `spots` theo thân gần nó nhất, cách không quá `limit`.
+
+    Thân gần `mine` hay một chỗ khác hơn thì không tính; không có ai thì đứng yên.
+    """
+
+    def moved(spot: T) -> T:
+        near = [
+            s
+            for s in seen
+            if away(s, spot) <= limit
+            and min((mine, *spots), key=lambda p: away(s, p)) is spot
+        ]
+        return min(near, key=lambda s: away(s, spot), default=spot)
+
+    return tuple(map(moved, spots))
 
 
 def wrists_of(poses: Sequence[Pose]) -> list[Point]:
