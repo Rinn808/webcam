@@ -186,8 +186,10 @@ behavior:
   talk_window_s: 2.0
   talk_std_enter: 0.06
   talk_std_exit: 0.035
-  talk_swing_delta: 0.06  # Cần cả một nhịp mở và khép đủ rõ
-  smile_max: 0.45         # mouthSmile trung bình hai bên; cao hơn thì coi là cười, không xét nói hay ngáp
+  talk_swing_delta: 0.06  # Một lần há hoặc khép phải rõ ít nhất mức này
+  talk_swings: 3          # Há, khép rồi há lại; cười hở răng chỉ há và khép một lần
+  smile_max: 0.20         # mouthSmile trung bình hai bên; cao hơn thì coi là cười, không xét nói hay ngáp.
+                          # Lúc nói chỉ số này gần 0; cười lệch một bên chỉ tính một nửa
   vote_window_s: 1.0
   timeline_s: 60
   confidence_floor: 0.60
@@ -288,6 +290,7 @@ activity:
   chew_cycles: 2
   mouth_visits: 2
   eating_memory_s: 6
+  drink_memory_s: 5       # Tay che mất cốc khi kề miệng; nhớ cốc vừa cầm trong số giây này
   visit_gap_s: 0.45
   vote_window_s: 0.65
 

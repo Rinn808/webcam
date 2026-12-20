@@ -150,6 +150,22 @@ def test_smile_is_not_talking(
     assert out.state == S.TALKING
 
 
+@pytest.mark.parametrize(("smile", "cycles"), [(0.0, 1), (0.3, 8)])
+def test_light_or_toothy_smile_is_not_talking(
+    rules: RuleBasedClassifier,
+    clock: FakeClock,
+    neutral: FrameFeatures,
+    smile: float,
+    cycles: int,
+) -> None:
+    """Há rồi khép đúng một lần, hoặc cười nhẹ kèm miệng động, đều không phải nói."""
+    closed = replace(neutral, mouth_smile=smile)
+    opened = replace(closed, mar=0.32)
+    for face in [closed] * 11 + [*[opened] * 4, *[closed] * 4] * cycles + [closed] * 8:
+        out = rules.predict(face, clock.advance(0.2))
+        assert out.state != S.TALKING
+
+
 def test_talking_vs_single_open(
     rules: RuleBasedClassifier, clock: FakeClock, neutral: FrameFeatures
 ) -> None:

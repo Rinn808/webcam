@@ -40,6 +40,7 @@ class BehaviorSettings:
     talk_std_enter: float
     talk_std_exit: float
     talk_swing_delta: float
+    talk_swings: int
     smile_max: float
     vote_window_s: float
     timeline_s: float

@@ -66,6 +66,7 @@ class ActivityRecognizer(BaseActivityRecognizer):
         self._drink = Hysteresis(cfg.contact_s)
         self._hand = HandMotion(cfg)
         self._eating = EatingMotion(cfg)
+        self._cup: tuple[float, float] | None = None  # Lúc cuối thấy cầm cốc, độ tin
 
     def _sleeping(self, s: ActivityInput, now: float) -> list[ActivityResult]:
         drop = head_drop(s.scene.pose) if not s.face_present else None
@@ -106,6 +107,16 @@ class ActivityRecognizer(BaseActivityRecognizer):
             results.append(self.cfg.result(A.ABSENT, self.behavior.confidence_ceiling))
         return results
 
+    def _hidden_cup(self, cue: Contacts, now: float) -> None:
+        """Tay lên mặt ngay sau khi cầm cốc là đang uống, dù YOLO mất dấu cốc."""
+        # shortcut: đặt cốc rồi chống cằm ngay vẫn báo uống đến hết drink_memory_s;
+        # cần bản ghi có nhãn cho cảnh này nếu thấy phiền.
+        if cue.cup:
+            self._cup = now, cue.cup
+        if self._cup and (cue.mouth or cue.touch):
+            if now - self._cup[0] <= self.cfg.drink_memory_s:
+                cue.drink = max(cue.drink, self._cup[1])
+
     def _gestures(
         self, s: ActivityInput, cue: Contacts, now: float
     ) -> list[ActivityResult]:
@@ -117,6 +128,7 @@ class ActivityRecognizer(BaseActivityRecognizer):
             now,
         )
         delta = s.features.mar - s.baseline.mar if s.features and s.baseline else None
+        self._hidden_cup(cue, now)
         eat = self._eating.update(cue, delta, now)
         touch = self._touch.update(cue.touch, not cue.touch, now)
         phone = self._phone.update(bool(cue.phone), not cue.phone, now)

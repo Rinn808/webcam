@@ -44,6 +44,7 @@ class Contacts:
     mouth: bool = False
     touch: bool = False
     phone: float = 0.0
+    cup: float = 0.0  # Đang cầm trên tay, chưa chắc đã kề miệng
     drink: float = 0.0
     food: float = 0.0
     book: float = 0.0
@@ -67,8 +68,11 @@ def contacts(scene: Scene, cfg: ActivitySettings, foods: set[str]) -> Contacts:
             held or (face and _gap(face, obj.box) <= cfg.phone_face_distance)
         ):
             cue.phone = max(cue.phone, obj.confidence)
-        if obj.label in ("cup", "bottle") and near and (held or cue.mouth):
-            cue.drink = max(cue.drink, obj.confidence)
+        if obj.label in ("cup", "bottle"):
+            if held:
+                cue.cup = max(cue.cup, obj.confidence)
+            if near and (held or cue.mouth):
+                cue.drink = max(cue.drink, obj.confidence)
         if obj.label in foods and (held or near):
             cue.food = max(cue.food, obj.confidence)
     return cue

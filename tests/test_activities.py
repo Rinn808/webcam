@@ -126,6 +126,28 @@ def test_object_context(
     assert recognizer.predict(sample, 1.0).activity == expected
 
 
+@pytest.mark.parametrize(
+    ("held", "expected"), [(True, A.DRINKING), (False, A.HAND_ON_FACE)]
+)
+def test_cup_hidden_by_the_hand(
+    config: Settings,
+    recognizer: ActivityRecognizer,
+    context: ActivityInput,
+    held: bool,
+    expected: A,
+) -> None:
+    """Cốc vừa cầm rồi mất dấu khi kề miệng vẫn là uống; cốc để xa thì không."""
+    cup = ObjectBox("cup", 0.6, (0.1, 0.7, 0.2, 0.9))
+    low = _hand(0.15, 0.8) if held else _hand(0.8, 0.8)
+    carry = replace(context, scene=replace(context.scene, hands=(low,), objects=(cup,)))
+    sip = replace(context, scene=replace(context.scene, hands=(_hand(0.5, 0.46),)))
+    recognizer.predict(carry, 0.0)
+    recognizer.predict(sip, 1.0)
+    assert recognizer.predict(sip, 2.0).activity == expected
+    late = config.activity.drink_memory_s + 0.1
+    assert recognizer.predict(sip, late).activity == A.HAND_ON_FACE
+
+
 @pytest.mark.parametrize("name", ["cell phone", "cup", "bottle", "apple", "book"])
 def test_desk_objects_alone_do_not_trigger(
     recognizer: ActivityRecognizer, context: ActivityInput, name: str

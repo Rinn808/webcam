@@ -126,6 +126,7 @@ class ActivitySettings:
     chew_cycles: int
     mouth_visits: int
     eating_memory_s: float
+    drink_memory_s: float
     visit_gap_s: float
     vote_window_s: float
 

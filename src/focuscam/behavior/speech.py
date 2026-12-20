@@ -8,16 +8,18 @@ from .config import BehaviorSettings
 from .smoothing import Hysteresis
 
 
-def _swings_both_ways(values: Iterable[float], delta: float) -> bool:
+def _swings(values: Iterable[float], delta: float) -> int:
+    """Số lần đổi chiều ít nhất delta: há là 1, há rồi khép là 2, há lại là 3."""
     low, high = float("inf"), float("-inf")
-    rising = falling = False
+    count = 0
+    opening: bool | None = None
     for value in values:
         low, high = min(low, value), max(high, value)
-        rising = rising or value - low >= delta
-        falling = falling or high - value >= delta
-        if rising and falling:
-            return True
-    return False
+        if opening is not True and value - low >= delta:
+            opening, high, count = True, value, count + 1
+        elif opening is not False and high - value >= delta:
+            opening, low, count = False, value, count + 1
+    return count
 
 
 class SpeechMotion:
@@ -45,11 +47,10 @@ class SpeechMotion:
         mean = sum(s.value * s.duration for s in spans) / duration
         variance = sum((s.value - mean) ** 2 * s.duration for s in spans) / duration
         self.deviation = sqrt(variance)
-        swings = _swings_both_ways(
-            (s.value for s in spans), self._config.talk_swing_delta
-        )
+        swings = _swings((s.value for s in spans), self._config.talk_swing_delta)
         return self._gate.update(
-            swings and self.deviation > self._config.talk_std_enter,
+            swings >= self._config.talk_swings
+            and self.deviation > self._config.talk_std_enter,
             self.deviation < self._config.talk_std_exit,
             now,
         )

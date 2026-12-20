@@ -50,7 +50,7 @@ Dùng chế độ chạy bình thường. Khi thử từng động tác, giữ v
 - [ ] Nhìn thẳng, mắt mở tự nhiên, miệng thả lỏng trong 5 giây. Sau hiệu chuẩn, kiểm tra **Làm việc với màn hình** màu xanh và điểm tăng.
 - [ ] Cúi đầu vừa phải, giữ cuốn sách mở trong khung hình để thử **Đọc sách**. Đặt sách xuống và viết vài dòng, tay ở thấp và di chuyển đều để thử **Viết**. Cả hai đều xanh.
 - [ ] Đặt điện thoại xa tay và mặt, rồi cầm lên gần má. Chỉ lần cầm lên mới nên hiện **Dùng điện thoại** màu vàng.
-- [ ] Cầm cốc hoặc chai đưa tới môi để thử **Uống nước**. Thử **Ăn** với một miếng trái cây nhìn rõ và vài nhịp nhai. Cốc trên bàn không đủ để kích hoạt luật uống.
+- [ ] Cầm cốc hoặc chai đưa tới môi để thử **Uống nước**. Thử **Ăn** với một miếng trái cây nhìn rõ và vài nhịp nhai. Cốc trên bàn không đủ để kích hoạt luật uống. Khi tay che mất cốc, ứng dụng nhớ cốc vừa cầm trong `drink_memory_s` (5 giây); vì vậy đặt cốc xuống rồi chống cằm ngay sẽ vẫn hiện **Uống nước** đến hết khoảng đó.
 - [ ] Chống cằm, sau đó bỏ tay ra và nâng cổ tay cao hơn vai, cách xa mặt. Kiểm tra hai nhãn vàng **Chạm tay lên mặt** và **Vươn vai**.
 - [ ] Nói vài giây, quay mặt đi trên 3 giây, rồi giả ngáp. Kiểm tra hai nhãn vàng **Nói chuyện**, **Nhìn đi chỗ khác** và nhãn đỏ **Ngáp**. Trong 4.1 ứng dụng chỉ dùng hình ảnh.
 - [ ] Ngồi yên, nhắm mắt trên 10 giây rồi mở lại. Quan sát thanh lịch sử chuyển đỏ. Nếu muốn đọc nhãn khi mắt nhắm, nhờ người bên cạnh nhìn màn hình từ ngoài khung hình. **Buồn ngủ** xuất hiện trước **Có thể đang ngủ**.
@@ -176,13 +176,13 @@ Dùng chế độ chạy bình thường. Lệnh `--check` tự tắt sau 5 giâ
 | DROWSY | EAR dưới 40% mốc trên 1,5 giây hoặc PERCLOS trên 30% | −5 |
 | YAWNING | MAR cao hơn mốc trên 0,38 liên tục trên 1 giây | −1 |
 | LOOKING_AWAY | Độ lệch tuyệt đối Yaw trên 25° hoặc Pitch trên 20° liên tục trên 2 giây | −3 sau ân hạn |
-| TALKING | Độ lệch chuẩn của biến thiên MAR trên 0,06 trong cửa sổ 2 giây, có cả nhịp mở và khép đủ lớn. Bỏ qua khi đang cười (`mouthSmile` trên `smile_max` 0,45); khi cười cũng không xét ngáp | −2 |
+| TALKING | Độ lệch chuẩn của biến thiên MAR trên 0,06 trong cửa sổ 2 giây, miệng đổi chiều ít nhất 3 lần (há, khép rồi há lại). Bỏ qua khi đang cười (`mouthSmile` trên `smile_max` 0,20); khi cười cũng không xét ngáp | −2 |
 | FOCUSED | Mặt hướng về màn hình, mắt mở và không có dấu hiệu khác đang chờ xác nhận | +2 |
 | UNKNOWN | Thiếu dữ liệu, đang hiệu chuẩn hoặc đang chờ đủ thời gian | 0 |
 
 **Hysteresis** dùng hai ngưỡng riêng để tránh đổi nhãn liên tục. Ví dụ Yaw lệch 27° đủ lâu sẽ kích hoạt nhìn đi chỗ khác. Khi giảm còn 21° nhãn vẫn giữ nguyên. Để thoát, cần đưa Yaw xuống dưới 18° và Pitch xuống dưới 14°. Ngoài ra, biểu quyết trong 1 giây gần nhất tính trọng số theo số giây mỗi nhãn tồn tại. Vì vậy, thời điểm hiện nhãn mới thường trễ thêm khoảng nửa giây. Khi mất mặt hoặc mốc không dùng được, ứng dụng ngắt biểu quyết để tránh giữ dự đoán cũ.
 
-**PERCLOS** ở đây là thời gian mắt nhắm chia cho tổng thời gian quan sát mắt hợp lệ trong 60 giây gần nhất. Mỗi lần nhắm chỉ được tính tối đa `drowsy_s` (1,5 giây), vì nhắm lâu đã có luật EAR riêng. Nhờ vậy nhắm 20 giây rồi mở mắt thì nhãn Buồn ngủ hết ngay, không kéo dài thêm gần một phút. Ví dụ 20 lần nhắm 1 giây, mỗi lần cách nhau 2 giây, cho 20 / 60 ≈ 33%. Sau khi đủ một cửa sổ và ít nhất 45 giây hợp lệ, giá trị trên 30% kích hoạt luật buồn ngủ, dưới 24% thì nhả luật này. Khi chưa đủ dữ liệu, giao diện hiện dấu gạch. Chu kỳ EAR giảm dưới 70% rồi tăng trên 80% mốc trong 0,06–0,50 giây được tính là một lần chớp. Bộ đếm dùng cửa sổ 60 giây, trong phút đầu nó hiện số lần đã ghi nhận.
+**PERCLOS** ở đây là thời gian mắt nhắm chia cho tổng thời gian quan sát mắt hợp lệ trong 60 giây gần nhất. Mỗi lần nhắm chỉ được tính tối đa `drowsy_s` (1,5 giây), vì nhắm lâu đã có luật EAR riêng. Nhờ vậy nhắm 20 giây rồi mở mắt thì nhãn Buồn ngủ hết ngay, không kéo dài thêm gần một phút. Ví dụ 20 lần nhắm 1 giây, mỗi lần cách nhau 2 giây, cho 20 / 60 ≈ 33%. Sau khi đủ một cửa sổ và ít nhất 45 giây hợp lệ, giá trị trên 30% kích hoạt luật buồn ngủ, dưới 24% thì nhả luật này. Khi chưa đủ dữ liệu, giao diện hiện dấu gạch. Chu kỳ EAR giảm dưới 40% rồi tăng trên 50% mốc trong 0,06–0,50 giây được tính là một lần chớp. Bộ đếm dùng cửa sổ 60 giây, trong phút đầu nó hiện số lần đã ghi nhận.
 
 **Điểm và độ tin cậy.** Điểm thô nằm trong [0, 100]. Ân hạn tính từ lúc bắt đầu lệch đầu, bao gồm cả thời gian chờ luật. Ví dụ một lần nhìn lệch 5 giây, được xác nhận trước giây thứ ba, bị trừ 2 × 3 = 6 điểm. Khi nhãn vừa đo và nhãn biểu quyết chưa khớp, điểm thô được giữ nguyên. Điểm hiển thị theo EMA với hệ số một giây `ema_alpha`, có thể tiếp tục tiến về điểm thô sau khi hành vi kết thúc. Phần trăm trên nhãn phản ánh độ mạnh của dấu hiệu theo luật, chưa được kiểm định thành xác suất. Hướng đầu không thể xác nhận bạn đang nghĩ gì. Ngáp, nói và chuyển động môi khác có thể bị nhầm lẫn.
 
