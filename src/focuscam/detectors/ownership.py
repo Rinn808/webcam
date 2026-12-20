@@ -69,7 +69,10 @@ def follow_others(
     """Dời mỗi chỗ của người khác tới thân gần nó nhất; mỗi chỗ chỉ nhận một thân.
 
     Đứng yên khi thân đó cách quá `limit`, hoặc gần `mine` hay một chỗ khác hơn.
+    Kết quả gồm cả chỗ đứng yên; thân nào có trong kết quả là đã có chủ.
     """
+    if len(seen) > len(spots):  # Thừa thân thì thân gần `mine` nhất là của người dùng
+        seen = sorted(seen, key=lambda s: away(s, mine))[1:]
 
     def moved(spot: T) -> T:
         body = min(seen, key=lambda s: away(s, spot), default=spot)

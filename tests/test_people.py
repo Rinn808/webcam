@@ -205,6 +205,27 @@ def test_leaning_towards_each_other(
     assert "ABSENT" not in seen + labels(desk.run(10))
 
 
+def test_neighbour_hidden_while_i_lean_over(small_desk: Desk) -> None:
+    """Tôi quay đi, nghiêng che người cạnh 1 giây, rồi ngồi lại gần đúng chỗ cũ."""
+    desk = small_desk
+    _, y1, _, y2 = ME_SMALL
+    near = (0.60, y1, 0.72, y2)
+    desk.world.enter("near", near)
+    desk.run(2)
+    del desk.world.people["me"]
+    seen = []
+    for start, end, seconds in ((0.42, 0.58, 1), (0.58, 0.58, 1), (0.58, 0.46, 2)):
+        if start == end:  # Đang che họ
+            del desk.world.bodies["near"]
+        else:
+            desk.world.bodies["near"] = near
+        for i in range(1, seconds * FPS + 1):
+            x = start + (end - start) * i / (seconds * FPS)
+            desk.world.bodies["me"] = (x - 0.06, y1, x + 0.06, y2)
+            seen += labels(desk.run(1 / FPS))
+    assert "ABSENT" not in seen + labels(desk.run(10))
+
+
 def test_overlapping_neighbour_is_not_adopted(small_desk: Desk) -> None:
     """Hộp người ngồi lấn trước camera che 81% hộp của tôi: vẫn là hai người."""
     desk = small_desk

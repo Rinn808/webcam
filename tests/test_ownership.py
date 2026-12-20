@@ -121,6 +121,7 @@ def test_own_person_beside_somebody(starts: list[float], expected: int | None) -
         ([4.0, 5.5], (0.0, 5.5)),  # Chỗ 5 theo thân gần nhất
         ([2.4], (0.0, 5.0)),  # Xa quá 2
         ([6.8], (0.0, 5.0)),  # Gần chỗ người dùng hơn
+        ([0.5, 4.0, 5.2], (0.5, 4.0)),  # Thừa một thân: 5,2 là của người dùng
         ([], (0.0, 5.0)),
     ],
 )
