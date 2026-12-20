@@ -30,6 +30,7 @@ class World:
     def __init__(self) -> None:
         self.people: dict[str, Box] = {}
         self.bodies: dict[str, Box] = {}
+        self.shoulders: dict[str, float] = {}  # Vai hẹp lại khi ngồi nghiêng
         self.hands: tuple[Hand, ...] = ()
         self.objects: tuple[ObjectBox, ...] = ()  # Ngoài các hộp person
 
@@ -107,9 +108,9 @@ def _detection(box: Box) -> FaceDetection:
     return FaceDetection(corners, None, None, None)
 
 
-def body_pose(face: Box) -> Pose:
+def body_pose(face: Box, shoulders: float = 1.0) -> Pose:
     """Ngồi thẳng, vai rộng 2,3 lần mặt, hai tay để thấp."""
-    (x1, y1, x2, y2), w = face, 1.15 * (face[2] - face[0])
+    (x1, y1, x2, y2), w = face, 1.15 * shoulders * (face[2] - face[0])
     x, shoulder = (x1 + x2) / 2, y2 + 0.3 * (y2 - y1)
     return Pose(
         (x, (y1 + y2) / 2),
@@ -143,7 +144,15 @@ def scene_for(world: World, config: Settings) -> SceneDetector:
 
     return SceneDetector(
         config.sensors,
-        reads(lambda: next(map(body_pose, world.bodies.values()), None)),
+        reads(
+            lambda: next(
+                (
+                    body_pose(face, world.shoulders.get(name, 1.0))
+                    for name, face in world.bodies.items()
+                ),
+                None,
+            )
+        ),
         reads(lambda: world.hands),
         reads(
             lambda: (

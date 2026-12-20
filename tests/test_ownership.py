@@ -34,7 +34,7 @@ def torso(x: float, width: float = 0.3) -> Pose:
     return Pose(None, pair, (None, None), (None, None))
 
 
-LAST: Shoulders = ((0.35, 0.8), (0.65, 0.8))  # Giữa hai vai ở 0,5, rộng 0,3
+LAST: Shoulders = ((0.5, 0.8), 0.3)  # Điểm giữa hai vai và bề rộng vai
 
 
 @pytest.mark.parametrize(

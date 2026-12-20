@@ -181,6 +181,15 @@ def test_big_box_over_the_user_is_another_person(tracker: PrimaryTracker) -> Non
     assert tracker.accompanied
 
 
+def test_upper_and_full_box_are_one_person(tracker: PrimaryTracker) -> None:
+    seated(tracker)
+    upper, full = (0.32, 0.3, 0.68, 0.8), (0.2, 0.3, 0.8, 1.0)
+    tracker.own(people(upper, at=0.5))
+    for t in (1.0, 1.5):
+        tracker.observe(people(full, upper, at=t), t)
+    assert not tracker.accompanied
+
+
 def test_restart_forgets_position(tracker: PrimaryTracker) -> None:
     assert tracker.scan([FAR], 0.0) == 0
     tracker.restart()

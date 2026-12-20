@@ -12,7 +12,6 @@ from .observations import Box, ObjectBox, Pose, Scene, Sighting, face_box
 from .ownership import (
     Shoulders,
     area,
-    both_shoulders,
     center,
     holds,
     iou,
@@ -20,6 +19,7 @@ from .ownership import (
     overlap,
     own_person,
     own_pose,
+    shoulders_of,
     whole_scene,
 )
 
@@ -28,6 +28,7 @@ if TYPE_CHECKING:  # Chỉ để chú thích kiểu, không nạp mediapipe
 
 MASK = 127  # Xám giữa, không giống da hay nền nên bộ bám không thấy mặt
 CONTAINED = 0.8  # Hộp person nằm trong hộp người dùng quá tỉ lệ này là hộp trùng
+COVERS = 0.95  # Hộp trùm hộp người dùng từ tỉ lệ này là cùng người; hàng xóm 81–83%
 HALF_DIAGONAL = hypot(0.5, 0.5)  # Từ giữa khung tới góc, tọa độ chuẩn hóa
 
 
@@ -58,7 +59,7 @@ class PrimaryTracker:
         self._forget_body()
 
     def _forget_body(self) -> None:
-        self._shoulders: Shoulders | None = None  # Hai vai người dùng, lần cuối
+        self._shoulders: Shoulders | None = None  # Chỗ cuối, bề rộng lớn nhất
         self._person: Box | None = None  # Hộp person của người dùng, lần cuối
 
     def observe(self, sighting: Sighting, now: float) -> None:
@@ -152,8 +153,10 @@ class PrimaryTracker:
         # Có người khác mà mất mặt thì không nhớ tiếp, kẻo chỗ ngồi trôi sang họ
         if self.accompanied and not seen:
             return pose, person
-        if pose is not None:
-            self._shoulders = both_shoulders(pose) or self._shoulders
+        if pose is not None and (found := shoulders_of(pose)):
+            # Ngồi nghiêng làm vai trông hẹp, nên giữ bề rộng lớn nhất đã thấy
+            widest = max(found[1], self._shoulders[1]) if self._shoulders else found[1]
+            self._shoulders = found[0], widest
         if person is not None:
             # Hai hộp cùng chứa mặt, hay hộp chứa cả mặt người khác: chưa rõ của ai
             sure = not seen or sum(holds(b, near) for b in boxes) == 1
@@ -243,9 +246,16 @@ class PrimaryTracker:
                 i = own_person(boxes, self.anchor, None, *args)
             user = None if i is None else boxes[i]
         return sum(
-            user is None or b is user or overlap(b, user) < CONTAINED * area(b)
-            for b in boxes
+            user is None or b is user or not self._same_person(b, user) for b in boxes
         )
+
+    def _same_person(self, box: Box, user: Box) -> bool:
+        """Hộp trùng của người dùng: nằm gọn trong hộp đó, hoặc trùm cả hộp và mặt."""
+        shared = overlap(box, user)
+        if shared >= CONTAINED * area(box):
+            return True
+        covers = shared >= COVERS * area(user)
+        return covers and self.anchor is not None and holds(box, self.anchor)
 
 
 class PrimaryFaceDetector:

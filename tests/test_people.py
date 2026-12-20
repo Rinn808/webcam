@@ -7,7 +7,7 @@ from conftest import FakeClock
 from world import FPS, Desk, body_box, body_pose
 
 from focuscam.analysis import AnalysisResult
-from focuscam.detectors.observations import Box
+from focuscam.detectors.observations import Box, ObjectBox
 from focuscam.features.extractor import FrameFeatures
 from focuscam.settings import Settings
 
@@ -159,6 +159,43 @@ def test_turned_away_and_shifted_before_visitor(small_desk: Desk) -> None:
     seen = labels(desk.run(12))
     assert desk.tracker.accompanied
     assert "ABSENT" not in seen
+
+
+@pytest.mark.parametrize("lean", [0.20, 0.25])
+def test_lean_after_sitting_sideways(small_desk: Desk, lean: float) -> None:
+    """Ngồi nghiêng cạnh khách làm vai hẹp lại, rồi quay lưng và nghiêng người."""
+    desk = small_desk
+    desk.world.enter("visitor", VISITOR)
+    desk.run(2)
+    desk.world.shoulders["me"] = 0.5
+    desk.run(3)
+    del desk.world.people["me"]
+    desk.world.shoulders["me"] = 1.0
+    x1, y1, x2, y2 = ME_SMALL
+    desk.world.bodies["me"] = (x1 + lean, y1, x2 + lean, y2)
+    seen = labels(desk.run(12))
+    assert desk.tracker.accompanied
+    assert "ABSENT" not in seen
+
+
+def test_two_boxes_of_one_person_then_new_seat(small_desk: Desk) -> None:
+    """YOLO có lượt chỉ thấy nửa người, rồi báo cả hai hộp; sau đó đổi chỗ."""
+    desk = small_desk
+    upper = ObjectBox("person", 0.9, (0.32, 0.31, 0.52, 0.78))
+    del desk.world.bodies["me"]
+    desk.world.objects = (upper,)
+    desk.run(0.6)
+    desk.world.bodies["me"] = ME_SMALL
+    desk.run(2)
+    assert not desk.tracker.accompanied
+    desk.world.leave("me")
+    desk.world.objects = ()
+    desk.run(1)
+    seat = (0.66, 0.31, 0.78, 0.59)
+    desk.world.enter("me", seat)
+    seen = desk.run(15)
+    assert "ABSENT" not in labels(seen)
+    assert seen[-1].face_present and desk.tracker.anchor == pytest.approx(seat)
 
 
 def test_recalibrate_with_two_people(desk: Desk) -> None:

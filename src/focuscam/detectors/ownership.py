@@ -5,7 +5,7 @@ from math import dist, hypot
 
 from .observations import Box, Point, Pose, Scene, Sighting
 
-Shoulders = tuple[Point, Point]
+Shoulders = tuple[Point, float]  # Điểm giữa hai vai và bề rộng vai
 
 
 def area(box: Box) -> float:
@@ -43,10 +43,12 @@ def offset(point: Point, face: Box) -> float:
     )
 
 
-def both_shoulders(pose: Pose) -> Shoulders | None:
-    """Hai vai, None khi khuất một vai."""
+def shoulders_of(pose: Pose) -> Shoulders | None:
+    """Vị trí và bề rộng vai, None khi khuất một vai."""
     left, right = pose.shoulders
-    return None if left is None or right is None else (left, right)
+    if left is None or right is None:
+        return None
+    return center((*left, *right)), dist(left, right)
 
 
 def own_pose(
@@ -58,12 +60,10 @@ def own_pose(
         if shoulders is None:
             if pose.nose and (gap := offset(pose.nose, near)) <= 1:
                 gaps[i] = gap
-        elif pair := both_shoulders(pose):
-            gap = dist(
-                center((*pair[0], *pair[1])), center((*shoulders[0], *shoulders[1]))
-            )
+        elif found := shoulders_of(pose):
+            gap = dist(found[0], shoulders[0])
             # Vai hẹp hơn mới là ngưỡng: người ngồi sát mà to hơn vẫn ở ngoài
-            if gap <= min(dist(*pair), dist(*shoulders)):
+            if gap <= min(found[1], shoulders[1]):
                 gaps[i] = gap
     return min(gaps, key=lambda i: gaps[i], default=None)
 
