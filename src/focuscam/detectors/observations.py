@@ -49,3 +49,14 @@ class Scene:
     face_box: Box | None = None
     mouth: Point | None = None
     hands_at: float | None = None
+
+
+@dataclass(frozen=True)
+class Sighting:
+    """Mọi người trong khung, chưa lọc theo ai là người dùng."""
+
+    poses: tuple[Pose, ...] = ()
+    hands: tuple[Hand, ...] = ()
+    objects: tuple[ObjectBox, ...] = ()
+    hands_at: float | None = None
+    objects_at: float | None = None  # Mốc ảnh của lượt YOLO, để phân biệt hai lượt

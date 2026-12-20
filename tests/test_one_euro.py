@@ -48,9 +48,10 @@ def test_time_not_frame_count_decides() -> None:
 
 def rewritten(tmp_path: Path, old: str, new: str) -> Path:
     text = DEFAULT_PATH.read_text(encoding="utf-8")
-    assert text.count(old) == 1
+    # primary_person.filter chép cùng giá trị nên chỉ đổi mục overlay đứng trước
+    assert old in text
     path = tmp_path / "default.yaml"
-    path.write_text(text.replace(old, new), encoding="utf-8")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
     return path
 
 

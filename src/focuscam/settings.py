@@ -164,6 +164,30 @@ class BoxFilterSettings:
 
 
 @dataclass(frozen=True)
+class PrimarySettings:
+    """Cách chọn và bám người chính khi có nhiều mặt trong khung."""
+
+    max_faces: int
+    scan_every_n: int
+    min_iou: float
+    max_shift: float
+    max_size_ratio: float
+    mask_margin: float
+    filter: BoxFilterSettings
+
+    def __post_init__(self) -> None:
+        _check_int("primary_person.max_faces", self.max_faces)
+        _check_int("primary_person.scan_every_n", self.scan_every_n)
+        if type(self.min_iou) not in (int, float) or not 0 < self.min_iou <= 1:
+            raise ValueError("primary_person.min_iou phải nằm trong (0, 1]")
+        for key in ("max_shift", "mask_margin"):
+            _positive(f"primary_person.{key}", getattr(self, key))
+        _positive("primary_person.max_size_ratio", self.max_size_ratio)
+        if self.max_size_ratio <= 1:
+            raise ValueError("primary_person.max_size_ratio phải lớn hơn 1")
+
+
+@dataclass(frozen=True)
 class OverlaySettings:
     """Phông chữ và khung màu quanh người dùng."""
 
@@ -292,6 +316,7 @@ class Settings:
     camera: CameraSettings
     preview: PreviewSettings
     face: FaceSettings
+    primary_person: PrimarySettings
     pose: PoseSettings
     calibration: CalibrationSettings
     behavior: BehaviorSettings
@@ -375,6 +400,12 @@ def load_settings(path: Path = DEFAULT_PATH) -> Settings:
                 for part, values in data["overlay"]["box_filter"].items()
             }
         )
+        data["primary_person"]["filter"] = BoxFilterSettings(
+            **{
+                part: OneEuroSettings(**values)
+                for part, values in data["primary_person"]["filter"].items()
+            }
+        )
         speech, lips = data["speech"], data["speech"].pop("lips")
         speech["models"] = tuple(
             SpeechModel(**{**model, "path": ROOT / model["path"]})
@@ -390,6 +421,7 @@ def load_settings(path: Path = DEFAULT_PATH) -> Settings:
             camera=CameraSettings(**data["camera"]),
             preview=PreviewSettings(**data["preview"]),
             face=FaceSettings(**data["face"]),
+            primary_person=PrimarySettings(**data["primary_person"]),
             pose=PoseSettings(**data["pose"]),
             calibration=CalibrationSettings(**data["calibration"]),
             behavior=BehaviorSettings(**data["behavior"]),

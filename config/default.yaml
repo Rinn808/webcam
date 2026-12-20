@@ -146,6 +146,17 @@ face:
   min_presence_confidence: 0.5
   min_tracking_confidence: 0.5
 
+primary_person:
+  max_faces: 3            # Số mặt tối đa mỗi lần quét
+  scan_every_n: 10        # Quét mọi mặt mỗi N khung; giữa hai lần chỉ bám một mặt
+  min_iou: 0.3            # Mặt khớp vị trí cũ khi IoU từ ngưỡng này
+  max_shift: 1.0          # Hoặc tâm lệch không quá số lần bề rộng mặt cũ
+  max_size_ratio: 1.6     # Rộng hoặc cao không lệch quá số lần này so với mặt cũ
+  mask_margin: 0.25       # Nới vùng tô xám quanh mặt người khác, theo cỡ mặt
+  filter:
+    position: {min_cutoff: 1.0, beta: 100.0, d_cutoff: 5.0}  # Tâm
+    size: {min_cutoff: 1.0, beta: 20.0, d_cutoff: 5.0}       # Rộng và cao
+
 pose:
   focal_scale: 1.0         # Tiêu cự ước lượng = hệ số × chiều rộng ảnh gốc
   min_eye_span_px: 32     # Khoảng cách từ điểm 33 đến 263

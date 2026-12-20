@@ -53,3 +53,25 @@ def test_invalid_parameters(tmp_path: Path, key: str, value: object) -> None:
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(SettingsError, match=key):
         load_settings(path)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("max_faces", 0),
+        ("scan_every_n", 1.5),
+        ("min_iou", 1.2),
+        ("max_size_ratio", 1),
+    ],
+)
+def test_invalid_primary_settings(tmp_path: Path, key: str, value: object) -> None:
+    """Ngưỡng chọn người chính sai bị chặn khi nạp."""
+    import yaml
+
+    path = tmp_path / "bad.yaml"
+    default = Path(__file__).parents[1] / "config" / "default.yaml"
+    data = yaml.safe_load(default.read_text(encoding="utf-8"))
+    data["primary_person"][key] = value
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(SettingsError, match=key):
+        load_settings(path)
