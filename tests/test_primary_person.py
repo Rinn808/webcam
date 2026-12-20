@@ -92,6 +92,7 @@ def test_alone_moves_seat(tracker: PrimaryTracker, config: Settings) -> None:
     assert tracker.follow(FAR, 1.1) is False
     assert tracker.rescan
     assert tracker.scan([FAR], 1.2) == 0
+    assert tracker.anchor == pytest.approx(FAR)  # Bộ lọc không trượt từ chỗ cũ
     assert not tracker.rescan
 
     # Dáng cũ còn ở ME nên mặt FAR chưa chắc là người dùng
@@ -101,6 +102,7 @@ def test_alone_moves_seat(tracker: PrimaryTracker, config: Settings) -> None:
     assert other.scan([FAR], 1.0) is None
     other.observe(Sighting(poses=(pose((0.15, 0.5)),)), 1.3)
     assert other.scan([FAR], 1.3) == 0
+    assert other.anchor == pytest.approx(FAR)
 
 
 def test_visitor_while_user_turned(tracker: PrimaryTracker) -> None:
@@ -109,7 +111,7 @@ def test_visitor_while_user_turned(tracker: PrimaryTracker) -> None:
     tracker.observe(body, 1.0)
     assert tracker.scan([FAR], 1.0) is None
     assert not tracker.accompanied
-    tracker.observe(body, 1.3)
+    tracker.observe(Sighting(poses=(pose((0.5, 0.51)),)), 1.3)
     assert tracker.scan([FAR], 1.3) is None
     assert tracker.accompanied
 
@@ -196,3 +198,26 @@ def test_follow_keeps_matching_face(tracker: PrimaryTracker) -> None:
     assert tracker.follow(scaled(ME, 1.1), 1.1) is True
     assert tracker.present and tracker.lost_for(1.1) == 0
     assert not tracker.rescan
+
+
+def test_stale_pose_does_not_lock_user_out(tracker: PrimaryTracker) -> None:
+    seated(tracker)
+    stale = Sighting(poses=(pose((0.5, 0.5)),))
+    tracker.observe(stale, 1.0)
+    assert tracker.follow(FAR, 1.0) is False and tracker.rescan
+    assert tracker.scan([FAR], 1.0) is None  # Lượt quét xin thêm
+    tracker.observe(stale, 1.1)
+    assert tracker.scan([FAR], 1.1) is None  # Dáng chưa đổi nên chưa tính
+    assert not tracker.accompanied
+    tracker.observe(Sighting(poses=(pose((0.15, 0.5)),)), 1.2)
+    assert tracker.scan([FAR], 1.2) == 0
+
+
+def test_flag_stays_while_yolo_sees_two(tracker: PrimaryTracker) -> None:
+    seated(tracker, BIG)
+    tracker.observe(people(ME, BIG, at=1.0), 1.0)
+    assert tracker.scan([ME], 1.0) == 0
+    assert tracker.present and tracker.accompanied
+    tracker.observe(people(ME, at=2.0), 2.0)
+    assert tracker.scan([ME], 2.0) == 0
+    assert not tracker.accompanied

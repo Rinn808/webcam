@@ -51,7 +51,8 @@ class PrimaryTracker:
         self._poses: tuple[Pose, ...] = ()
         self._people = 0  # Số người trong lượt YOLO gần nhất, không kể hộp trùng
         self._yolo_at: float | None = None
-        self._unlinked = 0  # Số lượt quét liền nhau chỉ thấy một mặt không gắn dáng
+        # Dáng của từng lượt quét liền nhau chỉ thấy một mặt không gắn dáng
+        self._unlinked: list[tuple[Pose, ...]] = []
 
     def observe(self, sighting: Sighting, now: float) -> None:
         """Nhận dáng, tay và vật của khung này; gọi trước scan và follow."""
@@ -81,12 +82,12 @@ class PrimaryTracker:
             self.accompanied = True
         index = self._best(faces)
         if index is not None:
-            self._unlinked = 0
+            self._unlinked = []
             self._update(faces[index], now)
         else:
             index = self._pick(faces) if self.anchor is None else self._adopt(faces)
             if index is not None:
-                self._unlinked = 0
+                self._unlinked = []
                 self._filters = ()
                 self._update(faces[index], now)
         if index is not None:
@@ -144,7 +145,7 @@ class PrimaryTracker:
     def _adopt(self, faces: Sequence[Box]) -> int | None:
         """Một mặt lạ vị trí mà cờ tắt: người dùng đổi chỗ, nếu dáng không phản đối."""
         if self.accompanied or len(faces) != 1:
-            self._unlinked = 0
+            self._unlinked = []
             return None
         x, y = _center(faces[0])
         w, h = faces[0][2] - faces[0][0], faces[0][3] - faces[0][1]
@@ -153,9 +154,11 @@ class PrimaryTracker:
             for p in self._poses
         ):
             return 0
-        # Dáng chỉ cập nhật mỗi vài khung nên có thể cũ; chờ lượt quét sau xác nhận
-        self._unlinked += 1
-        self.accompanied = self._unlinked >= 2
+        # Dáng chỉ cập nhật mỗi vài khung nên có thể cũ. Dáng y hệt lượt trước thì
+        # chưa chắc được chụp sau lượt quét ấy, không tính là lượt xác nhận
+        if not self._unlinked or self._unlinked[-1] != self._poses:
+            self._unlinked.append(self._poses)
+        self.accompanied = len(self._unlinked) >= 2
         return None
 
     def _update(self, face: Box, now: float) -> None:
