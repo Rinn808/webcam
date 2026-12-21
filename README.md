@@ -345,7 +345,7 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
   - Mặt bạn đang khuất và người bên cạnh đã đi hoặc đổi chỗ: nghiêng về phía chỗ cũ của họ có thể ra "Vắng mặt" đến khi thấy lại mặt bạn.
   - Bạn đã đi mà người bên cạnh khuất mặt và che ghế trống, hoặc có từ ba người: có thể ra "Chưa xác định" thay vì "Vắng mặt".
   - Từ ba người trở lên, app có thể không thấy dáng của bạn vì chỉ nhận tối đa hai dáng.
-- **Hình 2D:** tay đi ngang mặt có thể giống chạm má, gõ phím có thể giống viết.
+- **Hình 2D:** app bỏ qua bàn tay xòe giơ trước ống kính, nhưng nắm tay hoặc tay nghiêng đi ngang mặt vẫn có thể giống chạm má; gõ phím có thể giống viết.
 - **Độ chính xác:** chưa được kiểm định trên tập video có gán nhãn. Phần trăm trên nhãn là độ mạnh của dấu hiệu, không phải xác suất đúng.
 - **Không phải thiết bị y tế hay an toàn.** Đừng dựa vào cảnh báo buồn ngủ khi lái xe.
 - **Đọc môi:** chỉ nhận bộ từ cố định bạn đã ghi, không đọc câu tự do. Từ chỉ khác thanh điệu hoặc khác p/b/m (ba, má, bà) trông giống nhau. Quay đầu, râu, khẩu trang hoặc đổi góc camera làm giảm độ chính xác. Hiện mới thử với môi mô phỏng.

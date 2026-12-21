@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from math import dist, hypot
 
-from ..detectors.observations import Box, Point, Pose, Scene
+from ..detectors.observations import Box, Hand, Point, Pose, Scene
 from .config import ActivitySettings
 
 
@@ -18,14 +18,32 @@ def _near(point: Point, box: Box, distance: float) -> bool:
     return gap((*point, *point), box) <= distance
 
 
-def head_drop(pose: Pose | None) -> float | None:
+def _in_front(hand: Hand, face: Box, cfg: ActivitySettings) -> bool:
+    """Tay giơ giữa mặt và ống kính, chỉ chồng lên mặt trên ảnh."""
+    # shortcut: ảnh phẳng không có độ sâu, nên nắm tay hoặc tay nghiêng giơ cách mặt
+    # một chút vẫn bị tính là chạm; cần camera đo độ sâu nếu muốn hơn thế.
+    w, h = face[2] - face[0], face[3] - face[1]
+    p = [(x / w, y / h) for x, y in hand.points]  # Đo bằng cỡ mặt
+    knuckles = (5, 9, 13, 17)
+    length, width = dist(p[0], p[9]), dist(p[5], p[17])
+    flat = width > cfg.open_palm_ratio * length and all(
+        dist(p[i + 3], p[0]) > cfg.open_finger_ratio * dist(p[i], p[0])
+        for i in knuckles
+    )
+    return flat or max(length, width) > cfg.near_palm_size
+
+
+def head_drop(pose: Pose | None, cfg: ActivitySettings) -> float | None:
     """Độ thấp của mũi so với đường nối vai. Trục ảnh Y hướng xuống."""
     if not pose or not pose.nose:
         return None
     left, right = pose.shoulders
     if left is None or right is None:
         return None
-    return pose.nose[1] - (left[1] + right[1]) / 2
+    line = (left[1] + right[1]) / 2
+    if line < cfg.slump_shoulder_y:  # Đầu ở ngoài khung, mũi là model đoán
+        return None
+    return pose.nose[1] - line
 
 
 def lift(pose: Pose | None) -> float | None:
@@ -56,10 +74,12 @@ def contacts(scene: Scene, cfg: ActivitySettings, foods: set[str]) -> Contacts:
     points = [p for hand in scene.hands for p in hand.points]
     face, mouth = scene.face_box, scene.mouth
     cue = Contacts()
-    if face:
-        cue.touch = any(_near(p, face, cfg.face_touch_padding) for p in points)
-    if mouth:
-        cue.mouth = any(dist(p, mouth) <= cfg.mouth_distance for p in points)
+    if face and mouth:
+        close = [
+            p for h in scene.hands if not _in_front(h, face, cfg) for p in h.points
+        ]
+        cue.touch = any(_near(p, face, cfg.face_touch_padding) for p in close)
+        cue.mouth = any(dist(p, mouth) <= cfg.mouth_distance for p in close)
     for obj in scene.objects:
         held = any(_near(p, obj.box, cfg.object_hand_distance) for p in points)
         near = mouth is not None and _near(mouth, obj.box, cfg.mouth_distance)

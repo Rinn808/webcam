@@ -70,7 +70,7 @@ class ActivityRecognizer(BaseActivityRecognizer):
         self._cup: tuple[float, float] | None = None  # Lúc cuối thấy cầm cốc, độ tin
 
     def _sleeping(self, s: ActivityInput, now: float) -> list[ActivityResult]:
-        drop = head_drop(s.scene.pose) if not s.face_present else None
+        drop = head_drop(s.scene.pose, self.cfg) if not s.face_present else None
         down = self._slump.update(
             drop is not None and drop > self.cfg.slump_margin,
             drop is None or drop < 0,

@@ -22,6 +22,15 @@ def _hand(x: float, y: float) -> Hand:
     return Hand(((x, y),) * 21)
 
 
+def _palm(wrist: float, knuckles: float, tips: float, width: float) -> Hand:
+    """Bàn tay dựng đứng giữa khung: tung độ cổ tay, gốc ngón, đầu ngón và bề ngang."""
+    points = [(0.5, wrist), *((0.5 + width, knuckles),) * 4]
+    for i in range(4):
+        x = 0.5 + width * (0.5 - i / 3)
+        points += [(x, knuckles), *((x, (knuckles + tips) / 2),) * 2, (x, tips)]
+    return Hand(tuple(points))
+
+
 def _object(name: str, confidence: float = 0.90) -> ObjectBox:
     return ObjectBox(name, confidence, (0.45, 0.42, 0.55, 0.65))
 
@@ -168,6 +177,34 @@ def test_phone_in_hand_not_near_head(
     sample = replace(context, scene=scene)
     recognizer.predict(sample, 0.0)
     assert recognizer.predict(sample, 0.8).activity == A.USING_PHONE
+
+
+@pytest.mark.parametrize(
+    ("hand", "expected"),
+    [
+        (_palm(0.95, 0.71, 0.48, 0.20), A.WORKING_SCREEN),  # Xòe phẳng trước ống kính
+        (_palm(0.95, 0.60, 0.50, 0.20), A.WORKING_SCREEN),  # Nắm, to vì ở gần ống kính
+        (_palm(0.85, 0.61, 0.50, 0.20), A.HAND_ON_FACE),  # Ngón cong lên cằm
+        (_palm(0.95, 0.71, 0.48, 0.10), A.HAND_ON_FACE),  # Bàn tay nghiêng áp má
+    ],
+)
+def test_hand_held_in_front_of_the_face(
+    recognizer: ActivityRecognizer, context: ActivityInput, hand: Hand, expected: A
+) -> None:
+    """Tay giơ giữa mặt và ống kính chồng lên mặt trên ảnh nhưng không chạm mặt."""
+    sample = replace(context, scene=replace(context.scene, hands=(hand,)))
+    recognizer.predict(sample, 0.0)
+    assert recognizer.predict(sample, 1.0).activity == expected
+
+
+def test_camera_tilted_below_the_head(
+    recognizer: ActivityRecognizer, context: ActivityInput
+) -> None:
+    """Vai sát mép trên thì đầu đã ra ngoài khung, mũi là do model đoán bừa."""
+    guessed = Pose((0.48, 0.33), ((0.68, 0.05), (0.22, 0.03)), (None,) * 2, (None,) * 2)
+    tilted = ActivityInput(Scene(pose=guessed), None, context.baseline, False, MISSING)
+    recognizer.predict(tilted, 0.0)
+    assert recognizer.predict(tilted, 5.0).activity == A.UNKNOWN
 
 
 def test_touch_and_stretch(

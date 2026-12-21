@@ -102,6 +102,7 @@ class ActivitySettings:
     sleep_s: float
     slump_s: float
     slump_margin: float
+    slump_shoulder_y: float
     stretch_s: float
     wrist_margin: float
     read_pitch_min: float
@@ -118,6 +119,9 @@ class ActivitySettings:
     phone_face_distance: float
     mouth_distance: float
     face_touch_padding: float
+    open_finger_ratio: float
+    open_palm_ratio: float
+    near_palm_size: float
     touch_s: float
     contact_s: float
     chew_delta: float

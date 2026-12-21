@@ -280,6 +280,7 @@ activity:
   sleep_s: 10
   slump_s: 0.65
   slump_margin: 0.025
+  slump_shoulder_y: 0.35  # Vai cao hơn mức này thì đầu đã ra ngoài khung, không xét gục
   stretch_s: 0.65
   wrist_margin: 0.035
   read_pitch_min: 8
@@ -296,6 +297,10 @@ activity:
   phone_face_distance: 0.075
   mouth_distance: 0.075
   face_touch_padding: 0.012
+  # Tay giơ trước ống kính, không phải chạm mặt: xòe phẳng, hoặc quá to so với mặt
+  open_finger_ratio: 1.7  # Cổ tay đến đầu ngón / đến gốc ngón, cả bốn ngón
+  open_palm_ratio: 0.7    # Bề ngang / bề dài lòng bàn tay
+  near_palm_size: 0.8     # Cỡ lòng bàn tay, tính bằng cỡ mặt
   touch_s: 0.4
   contact_s: 0.18
   chew_delta: 0.05
