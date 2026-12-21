@@ -331,6 +331,24 @@ def test_analysis_passes_the_flag(desk: Desk) -> None:
     assert scene.crowded is True
 
 
+def test_result_counts_others(desk: Desk) -> None:
+    """Một mình thì không có ai; có người ngồi cạnh thì có số và mặt, đi rồi thì hết."""
+    alone = desk.run(1)[-1]
+    assert (alone.others, alone.other_faces) == (0, ())
+    desk.world.enter("big", BIG)
+    beside = desk.run(2)[-1]
+    assert beside.others == 1 and len(beside.other_faces) == 1
+    desk.world.leave("big")
+    assert desk.run(3)[-1].others == 0
+
+
+def test_without_tracker_there_are_no_others(desk: Desk) -> None:
+    desk.analysis.tracker = None
+    desk.world.enter("big", BIG)
+    result = desk.run(1)[-1]
+    assert (result.others, result.other_faces) == (0, ())
+
+
 def hand(wrist: Point, fingers: Point) -> Hand:
     """Cổ tay ở một chỗ, mọi điểm khác ở đầu ngón."""
     return Hand((wrist, *(fingers,) * 20))

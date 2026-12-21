@@ -88,6 +88,7 @@ class BehaviorMonitor:
         face_present: bool,
         baseline: Baseline | None,
         scene: Scene | None = None,
+        beside: bool = False,  # Thấy mặt người khác ở lần quét gần nhất
     ) -> FocusStatus:
         """Đánh giá sau hiệu chuẩn và xuất các đoạn màu cho cửa sổ gần nhất."""
         if self._baseline != baseline:
@@ -99,7 +100,7 @@ class BehaviorMonitor:
         activity = None
         if self._activity is not None:
             sample = ActivityInput(
-                scene or Scene(), features, baseline, face_present, result
+                scene or Scene(), features, baseline, face_present, result, beside
             )
             activity = self._activity.update(sample, charge, now)
         if baseline is not None:

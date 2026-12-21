@@ -394,3 +394,45 @@ def test_close_releases_both(config: Settings) -> None:
     with pytest.raises(RuntimeError):
         detector.close()
     scanner.close.assert_called_once()
+
+
+SIDE: Box = (0.75, 0.20, 0.95, 0.90)  # Người quay ngang: chỉ có hộp person
+MY_BODY: Box = (0.30, 0.25, 0.70, 1.00)
+
+
+def test_sideways_person_counts_without_a_face(tracker: PrimaryTracker) -> None:
+    """Chỉ có hộp person cũng là một người khác, nhưng không có mặt để báo."""
+    seated(tracker)
+    tracker.observe(people(MY_BODY, SIDE, at=1.0), 1.0)
+    tracker.observe(people(MY_BODY, SIDE, at=2.0), 2.0)
+    assert tracker.scan([ME], 2.0) == 0
+    tracker.own(Sighting(objects=people(MY_BODY, SIDE, at=2.0).objects))
+    assert tracker.accompanied and tracker.others == 1
+    assert tracker.other_faces == ()
+
+
+def test_own_body_never_counts(tracker: PrimaryTracker) -> None:
+    """Hộp và dáng trùng của người dùng không làm tăng số người khác."""
+    seated(tracker, BIG)
+    sighting = Sighting(
+        poses=(pose((0.5, 0.35)), pose((0.51, 0.36))),
+        objects=people(MY_BODY, (0.35, 0.3, 0.65, 0.9), at=1.0).objects,
+    )
+    tracker.observe(sighting, 1.0)
+    tracker.scan([ME, BIG], 1.0)
+    tracker.own(sighting)
+    assert tracker.others == 1  # Chỉ mặt BIG
+
+
+def test_others_is_the_largest_count_and_resets(tracker: PrimaryTracker) -> None:
+    """Hai mặt khác thắng một hộp person; cờ tắt hoặc restart thì về 0."""
+    tracker.scan([ME], 0.0)
+    assert tracker.others == 0
+    tracker.scan([ME, BIG, FAR], 0.1)
+    tracker.own(Sighting(objects=people(SIDE, at=1.0).objects))
+    assert tracker.others == 2
+    tracker.restart()
+    assert tracker.others == 0
+    seated(tracker)
+    tracker.own(Sighting())
+    assert tracker.others == 0

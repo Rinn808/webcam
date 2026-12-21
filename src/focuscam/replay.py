@@ -46,6 +46,7 @@ def play(
                 entry.face_present,
                 entry.baseline,
                 entry.scene,
+                False,  # Tệp ghi không có vị trí người khác nên không biết có mặt
             ),
         )
 

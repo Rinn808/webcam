@@ -242,3 +242,34 @@ def test_priority_and_low_confidence(config: Settings, context: ActivityInput) -
         assert model.predict(both, 1.0).activity == expected
     weak = replace(context, behavior=BehaviorResult(S.FOCUSED, 0.1, ["Yếu"]))
     assert model.predict(weak, 2.0).activity == A.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("state", "beside", "reason"),
+    [
+        (S.TALKING, True, "Đang nói chuyện với người bên cạnh"),
+        (S.TALKING, False, "Phép đo"),
+        (S.YAWNING, True, "Phép đo"),
+        (S.LOOKING_AWAY, True, "Phép đo"),
+    ],
+)
+def test_beside_changes_only_the_talking_reason(
+    recognizer: ActivityRecognizer,
+    context: ActivityInput,
+    state: S,
+    beside: bool,
+    reason: str,
+) -> None:
+    """Thấy mặt người khác thì chỉ lý do của TALKING đổi, nhãn giữ nguyên."""
+    sample = replace(
+        context, beside=beside, behavior=BehaviorResult(state, 0.88, ["Phép đo"])
+    )
+    result = recognizer.predict(sample, 0.0)
+    assert result.reasons == [reason]
+    assert result.activity == A(state.value)
+
+
+def test_beside_reason_must_be_text(config: Settings) -> None:
+    """Lý do trống là lỗi cấu hình, bắt ngay khi nạp."""
+    with pytest.raises(ValueError, match="beside_reason"):
+        replace(config.activity, beside_reason="")

@@ -25,6 +25,7 @@ class ActivityInput:
     baseline: Baseline | None
     face_present: bool
     behavior: BehaviorResult
+    beside: bool = False  # Thấy mặt người khác bên cạnh
 
 
 class BaseActivityRecognizer(ABC):
@@ -177,10 +178,11 @@ class ActivityRecognizer(BaseActivityRecognizer):
             BehaviorState.DROWSY,
             BehaviorState.YAWNING,
         ):
+            reason = previous.reasons[0]
+            if sample.beside and previous.state == BehaviorState.TALKING:
+                reason = self.cfg.beside_reason
             results.append(
-                self.cfg.result(
-                    A(previous.state.value), previous.confidence, previous.reasons[0]
-                )
+                self.cfg.result(A(previous.state.value), previous.confidence, reason)
             )
         matches = {
             r.activity: r for r in results if r.confidence >= self.cfg.min_confidence

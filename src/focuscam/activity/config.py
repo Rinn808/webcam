@@ -96,6 +96,7 @@ class ActivitySettings:
     level_labels: dict[AttentionLevel, str]
     entries: dict[Activity, Entry]
     eyes_closed_reason: str
+    beside_reason: str
     min_confidence: float
     motion_confidence: float
     sleep_s: float
@@ -133,8 +134,17 @@ class ActivitySettings:
     def __post_init__(self) -> None:
         check_numbers(
             self,
-            {"priority", "colors", "level_labels", "entries", "eyes_closed_reason"},
+            {
+                "priority",
+                "colors",
+                "level_labels",
+                "entries",
+                "eyes_closed_reason",
+                "beside_reason",
+            },
         )
+        if not isinstance(self.beside_reason, str) or not self.beside_reason:
+            raise ValueError("beside_reason phải là chuỗi không rỗng")
         if set(self.level_labels) != set(AttentionLevel) or not all(
             isinstance(v, str) and v for v in self.level_labels.values()
         ):

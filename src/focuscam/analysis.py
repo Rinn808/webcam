@@ -10,7 +10,7 @@ from .behavior.monitor import BehaviorMonitor, FocusStatus
 from .calibration.session import Baseline, Calibrator
 from .calibration.storage import CalibrationStore
 from .detectors.base import Detector, Frame
-from .detectors.observations import Scene, Sighting
+from .detectors.observations import Box, Scene, Sighting
 from .detectors.ownership import whole_scene
 from .detectors.primary_person import PrimaryTracker
 from .detectors.scene import SceneDetector, with_face
@@ -39,6 +39,8 @@ class AnalysisResult:
     lips: LipVector | None = None
     facing: bool = True  # False: chưa nhìn thẳng nên việc lấy mốc đang chờ
     frame_id: int = 0  # Thứ tự của ảnh đã sinh ra kết quả này
+    others: int = 0  # Số người khác trong khung; 0 khi một mình
+    other_faces: tuple[Box, ...] = ()  # Mặt người khác ở lần quét gần nhất
 
 
 @dataclass
@@ -65,6 +67,8 @@ class FaceAnalysis:
             self.tracker.observe(sighting, ms / 1000)
         with PROFILER.stage("face"):
             face = self.detector.detect(frame, ms)
+        others = 0
+        other_faces: tuple[Box, ...] = ()
         if self.tracker is None:
             scene = whole_scene(sighting)
         else:
@@ -72,6 +76,9 @@ class FaceAnalysis:
             self._restart_if_lost(self.tracker, ms / 1000)
             if self.scene_detector is not None:
                 self.scene_detector.crowded = self.tracker.accompanied
+            others = self.tracker.others
+            if self.tracker.accompanied:
+                other_faces = self.tracker.other_faces
         height, width = frame.shape[:2]
         if face is not None and self.scene_detector is not None:
             scene = with_face(scene, face.points, width, height)
@@ -85,7 +92,12 @@ class FaceAnalysis:
         if self.monitor is not None:
             with PROFILER.stage("classifier"):
                 focus = self.monitor.update(
-                    features, now, face is not None, self.calibration.baseline, scene
+                    features,
+                    now,
+                    face is not None,
+                    self.calibration.baseline,
+                    scene,
+                    bool(other_faces),
                 )
         return AnalysisResult(
             features,
@@ -98,6 +110,8 @@ class FaceAnalysis:
             scene,
             lips,
             self.calibration.facing,
+            others=others,
+            other_faces=other_faces,
         )
 
     def _restart_if_lost(self, tracker: PrimaryTracker, now: float) -> None:

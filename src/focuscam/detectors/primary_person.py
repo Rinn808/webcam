@@ -51,6 +51,7 @@ class PrimaryTracker:
         self.present = False  # Khung này thấy mặt người dùng
         self.accompanied = False  # Cờ "đang có người khác"
         self.other_faces: tuple[Box, ...] = ()  # Từ lần quét gần nhất
+        self.others = 0  # Số người khác ở khung này; 0 khi cờ tắt
         self.rescan = True  # Xin quét ở khung sau; khung đầu luôn quét
         self._asked = False  # Đã xin quét kể từ lượt quét định kỳ trước
         self._filters: tuple[OneEuroFilter, ...] = ()
@@ -133,14 +134,17 @@ class PrimaryTracker:
         pose, person = self._body(sighting)
         if not self.accompanied:
             self._forget_others()
+            self.others = 0
             return scene
         others = [p for p in sighting.poses if p is not pose and not self._is_me(p)]
         my_box = person.box if person else None
         boxes = [o.box for o in sighting.objects if o.label == "person"]
         # Không thấy cả mũi lẫn dáng của tôi thì dáng ấy có thể chính là tôi
-        self._remember_others(
-            [p for p in others if p.nose or pose or not self.present], boxes
-        )
+        theirs = [p for p in others if p.nose or pose or not self.present]
+        self._remember_others(theirs, boxes)
+        # _count_people có cả người dùng, nên trừ hộp của họ nếu tìm thấy
+        bodies = self._count_people(boxes) - (self._user_box(boxes) is not None)
+        self.others = max(1, len(self.other_faces), len(theirs), bodies)
         hands = own_hands(
             sighting.hands,
             pose,
@@ -301,15 +305,19 @@ class PrimaryTracker:
         if self.present and not self.other_faces and self._people <= 1:
             self.accompanied = False
 
+    def _user_box(self, boxes: list[Box]) -> Box | None:
+        """Hộp person của người dùng: hộp lớn nhất nếu chưa có chỗ ngồi."""
+        if self.anchor is None:
+            return max(boxes, key=area, default=None)
+        args = (), self._cfg.min_iou
+        i = own_person(boxes, self.anchor, self._person, *args)
+        if i is None:
+            i = own_person(boxes, self.anchor, None, *args)
+        return None if i is None else boxes[i]
+
     def _count_people(self, boxes: list[Box]) -> int:
         """Số hộp person, bỏ hộp nằm gọn trong hộp của người dùng."""
-        user = max(boxes, key=area, default=None)
-        if self.anchor is not None:
-            args = (), self._cfg.min_iou
-            i = own_person(boxes, self.anchor, self._person, *args)
-            if i is None:
-                i = own_person(boxes, self.anchor, None, *args)
-            user = None if i is None else boxes[i]
+        user = self._user_box(boxes)
         return sum(
             user is None or b is user or not self._same_person(b, user) for b in boxes
         )

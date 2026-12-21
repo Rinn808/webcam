@@ -31,6 +31,7 @@ class Entry:
     baseline: Baseline | None
     label: TrueLabel | None = None  # Người dùng bấm phím số lúc ghi
     voice: float | None = None  # Xác suất có giọng người; None khi mic tắt
+    others: int = 0  # Số người khác trong khung; chỉ số đếm, không có vị trí
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class Recorder:
             result.baseline,
             label,
             None if voice is None else round(voice, 3),
+            result.others,
         )
         self._line(asdict(entry))
 
@@ -114,6 +116,7 @@ def _entry(data: dict[str, Any] | None) -> Entry | None:
         baseline=baseline and Baseline(**baseline),
         label=TrueLabel(label) if label is not None else None,
         voice=None if voice is None else float(voice),
+        others=int(data.get("others", 0)),
     )
 
 

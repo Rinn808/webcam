@@ -274,6 +274,7 @@ activity:
     ABSENT: {level: ABSENT, label: Vắng mặt, score: ABSENT, reason: Không thấy cả mặt lẫn người}
     UNKNOWN: {level: ABSENT, label: Chưa xác định, score: UNKNOWN, reason: Chưa đủ dấu hiệu để kết luận}
   eyes_closed_reason: "Nhắm mắt liên tục {seconds:.1f} giây"
+  beside_reason: "Đang nói chuyện với người bên cạnh"
   min_confidence: 0.36
   motion_confidence: 0.78
   sleep_s: 10

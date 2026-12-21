@@ -1,7 +1,7 @@
 """Ghi số đo bằng phím R và phát lại tệp mẫu từ đầu đến báo cáo."""
 
 import json
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -10,6 +10,7 @@ import pytest
 
 from focuscam.analysis import AnalysisResult
 from focuscam.app import NO_LABEL, RECORDING, FocusCamApp
+from focuscam.detectors.observations import Scene
 from focuscam.fps import FPSCounter
 from focuscam.storage.labels import TrueLabel
 from focuscam.storage.recording import (
@@ -64,6 +65,7 @@ def test_recording_has_no_image() -> None:
         "baseline",
         "label",
         "voice",
+        "others",
     ]
 
 
@@ -181,3 +183,25 @@ def test_replay_edge_files(monkeypatch, capsys, tmp_path: Path) -> None:
     empty.write_text('{"version": 1, "wall_offset": 0}\n')
     assert _main(monkeypatch, empty) == 0
     assert "không có đoạn nào" in capsys.readouterr().out
+
+
+def test_others_round_trip_and_leaves_no_positions(clock, tmp_path, result) -> None:
+    """Số người khác ghi ở cấp dòng; cảnh không thêm khóa, không có tọa độ mặt."""
+    crowded = replace(result, others=2, other_faces=((0.111, 0.222, 0.333, 0.444),))
+    recorder = Recorder(tmp_path, 0)
+    recorder.write(crowded, 1.0)
+    recorder.write(result, 2.0)
+    recorder.close()
+    lines = recorder.path.read_text(encoding="utf-8").splitlines()
+    data = json.loads(lines[1])
+    assert data["others"] == 2 and "other_faces" not in data
+    assert set(data["scene"]) == {f.name for f in fields(Scene)}
+    assert "0.111" not in lines[1]
+    first, second = read_recording(recorder.path).entries
+    assert first and first.others == 2 and second and second.others == 0
+
+
+def test_old_files_read_with_no_others() -> None:
+    """Tệp mẫu và tệp version 1 chưa có khóa others."""
+    entries = [e for e in read_recording(SAMPLE).entries if e]
+    assert entries and {e.others for e in entries} == {0}
