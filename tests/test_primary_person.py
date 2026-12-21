@@ -4,7 +4,7 @@ from math import isclose
 from unittest.mock import Mock
 
 import pytest
-from world import HEIGHT, WIDTH, FakeFace, World
+from world import HEIGHT, WIDTH, FakeFace, World, body_box
 
 from focuscam.detectors.face import FaceDetection
 from focuscam.detectors.observations import Box, ObjectBox, Pose, Sighting, face_box
@@ -239,6 +239,36 @@ def test_stale_pose_does_not_lock_user_out(tracker: PrimaryTracker) -> None:
     assert not tracker.accompanied
     tracker.observe(Sighting(poses=(pose((0.15, 0.5)),)), 1.2)
     assert tracker.scan([FAR], 1.2) == 0
+
+
+def test_body_in_the_seat_blocks_a_strange_face(tracker: PrimaryTracker) -> None:
+    """Hộp person ở ghế chỉ làm chờ: không bật cờ, không tính là lượt xác nhận."""
+    seated(tracker)
+    seat = people(body_box(ME), at=0.0)
+    tracker.observe(seat, 0.0)
+    tracker.own(seat)
+    for t in (0.3, 0.6, 0.9):
+        tracker.observe(seat, t)
+        assert tracker.scan([FAR], t) is None
+    assert not tracker.accompanied and tracker.anchor == pytest.approx(ME)
+    tracker.observe(Sighting(poses=(pose((0.5, 0.5)),), objects=seat.objects), 1.0)
+    assert tracker.scan([FAR], 1.0) is None
+    assert not tracker.accompanied  # Mới là lượt đầu có dáng phản đối
+    # Lượt YOLO mới chỉ thấy người ở FAR: tôi đã đổi ghế
+    tracker.observe(people(body_box(FAR), at=1.2), 1.2)
+    assert tracker.scan([FAR], 1.2) == 0
+
+
+def test_empty_seat_goes_to_whoever_comes(tracker: PrimaryTracker) -> None:
+    """Tôi đi hẳn, khung trống đủ lâu, rồi có người ngồi chỗ khác."""
+    seated(tracker)
+    seat = people(body_box(ME), at=0.0)
+    tracker.observe(seat, 0.0)
+    tracker.own(seat)
+    for t in (1.0, 2.0, 3.1):
+        tracker.observe(Sighting(), t)
+    tracker.observe(people(body_box(FAR), at=3.2), 3.2)
+    assert tracker.scan([FAR], 3.2) == 0
 
 
 def test_flag_stays_while_yolo_sees_two(tracker: PrimaryTracker) -> None:

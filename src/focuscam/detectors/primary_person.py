@@ -58,6 +58,7 @@ class PrimaryTracker:
         self._seen_at = 0.0
         self._alive_at: float | None = None  # Lần cuối thấy mặt, dáng, tay hoặc person
         self._poses: tuple[Pose, ...] = ()
+        self._persons: tuple[Box, ...] = ()  # Hộp person còn hạn ở khung này
         self._people = 0  # Số người trong lượt YOLO gần nhất, không kể hộp trùng
         self._yolo_at: float | None = None
         # Dáng của từng lượt quét liền nhau chỉ thấy một mặt không gắn dáng
@@ -77,6 +78,7 @@ class PrimaryTracker:
         """Nhận dáng, tay và vật của khung này; gọi trước scan và follow."""
         self._poses = sighting.poses
         persons = [o.box for o in sighting.objects if o.label == "person"]
+        self._persons = tuple(persons)
         if sighting.poses or sighting.hands or persons or self._alive_at is None:
             self._alive_at = now
         elif now - self._alive_at >= self.absent_s:
@@ -275,13 +277,16 @@ class PrimaryTracker:
         return max(range(len(faces)), key=lambda i: value(faces[i]), default=None)
 
     def _adopt(self, faces: Sequence[Box]) -> int | None:
-        """Một mặt lạ vị trí mà cờ tắt: người dùng đổi chỗ, nếu dáng không phản đối."""
+        """Một mặt lạ chỗ mà cờ tắt: người dùng đổi chỗ, trừ khi dáng, thân phản đối."""
         if self.accompanied or len(faces) != 1:
             self._unlinked = []
             return None
         if not self._poses or any(
             p.nose and offset(p.nose, faces[0]) <= 1 for p in self._poses
         ):
+            if self._body_in_seat(faces[0]):  # Chờ lượt YOLO sau, không bật cờ
+                self._unlinked = []
+                return None
             return 0
         # Dáng chỉ cập nhật mỗi vài khung nên có thể cũ. Dáng y hệt lượt trước thì
         # chưa chắc được chụp sau lượt quét ấy, không tính là lượt xác nhận
@@ -289,6 +294,13 @@ class PrimaryTracker:
             self._unlinked.append(self._poses)
         self.accompanied = len(self._unlinked) >= 2
         return None
+
+    def _body_in_seat(self, face: Box) -> bool:
+        """Thân đã nhớ của người dùng vẫn ở ghế, và không phải thân của mặt này."""
+        if self.anchor is None or self._person is None:
+            return False
+        args = self.anchor, self._person, (face,), self._cfg.min_iou
+        return own_person(self._persons, *args) is not None
 
     def _update(self, face: Box, now: float) -> None:
         x, y = center(face)

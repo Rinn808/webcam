@@ -49,13 +49,19 @@ def labels(results: list[AnalysisResult]) -> list[str]:
     return [r.focus.activity.result.activity.value for r in results]
 
 
-def test_passer_by(desk: Desk) -> None:
-    """Người lạ mặt to hơn đi từ mép trái tới sát mặt tôi rồi quay ra trong 3 giây."""
+def tell_faces_apart(desk: Desk) -> FrameFeatures:
+    """Mặt không ở ME cho số đo khác; trả số đo của người dùng."""
     mine = desk.features
     theirs = replace(mine, yaw=mine.yaw + 40)
     desk.analysis.extractor.extract.side_effect = lambda face, *_: (
         face and (mine if face.points[0, 0] == pytest.approx(ME[0] * WIDTH) else theirs)
     )
+    return mine
+
+
+def test_passer_by(desk: Desk) -> None:
+    """Người lạ mặt to hơn đi từ mép trái tới sát mặt tôi rồi quay ra trong 3 giây."""
+    mine = tell_faces_apart(desk)
     seen = []
     for i in range(3 * FPS):
         left = 0.16 * (1 - abs(i / (1.5 * FPS) - 1))  # Sát nhất: mép mặt chạm mặt tôi
@@ -67,6 +73,62 @@ def test_passer_by(desk: Desk) -> None:
     assert all(r.features == mine for r in seen)
     assert set(labels(seen)) == {"WORKING_SCREEN"}
     assert seen[-1].others == 0
+
+
+def pass_while_turned_away(desk: Desk, seconds: float) -> list[AnalysisResult]:
+    """Tôi quay đi, bộ dáng chỉ thấy khách; họ đi rồi 1 giây sau tôi quay lại."""
+    del desk.world.people["me"]
+    seen = desk.run(1)
+    body = desk.world.bodies.pop("me")
+    desk.world.enter("passer", FAR)
+    desk.world.bodies["me"] = body  # Đứng sau nên bộ một dáng trả dáng của khách
+    seen += desk.run(seconds)
+    desk.world.leave("passer")
+    seen += desk.run(1)
+    desk.world.people["me"] = ME
+    return seen + desk.run(5)
+
+
+def no_poses(desk: Desk) -> None:
+    """Bộ dáng không thấy ai, dù một mình hay có người khác."""
+    scene = desk.analysis.scene_detector
+    for engine in (scene.pose, scene.crowd[0]):
+        engine.detect.side_effect = lambda *_: ()
+
+
+@pytest.mark.parametrize("posed", [False, True])
+@pytest.mark.parametrize("seconds", [0.6, 1, 2])
+def test_passer_by_while_turned_away(desk: Desk, seconds: float, posed: bool) -> None:
+    """YOLO còn thấy thân tôi ở ghế thì mặt đi ngang không phải là tôi."""
+    mine = tell_faces_apart(desk)
+    if not posed:
+        no_poses(desk)
+    seen = pass_while_turned_away(desk, seconds)
+    assert all(r.features in (None, mine) for r in seen)
+    assert "ABSENT" not in labels(seen)
+    assert labels(seen)[-1] == "WORKING_SCREEN"
+
+
+def test_passer_by_when_my_body_is_unseen(desk: Desk) -> None:
+    """Giới hạn còn lại: không thấy cả dáng lẫn thân tôi thì khách bị nhận nhầm."""
+    no_poses(desk)
+    del desk.world.people["me"], desk.world.bodies["me"]
+    desk.run(1)
+    desk.world.enter("passer", FAR)
+    desk.run(1)
+    assert desk.tracker.anchor == pytest.approx(FAR)
+
+
+def test_changing_seats_alone(desk: Desk, config: Settings) -> None:
+    """Đổi ghế khi một mình: nhận lại sau tối đa một lượt YOLO và một lượt quét."""
+    late = FPS // 2 + config.primary_person.scan_every_n + 2
+    for start in range(0, FPS // 2, 3):  # Đổi ghế ở mọi thời điểm giữa hai lượt YOLO
+        for seat in (FAR, ME):
+            desk.run(1 + start / FPS)
+            desk.world.enter("me", seat)
+            assert desk.run(late / FPS)[-1].face_present
+            assert desk.tracker.anchor == pytest.approx(seat)
+            assert not desk.tracker.accompanied
 
 
 def leave_stranger_behind(desk: Desk) -> list[str]:
