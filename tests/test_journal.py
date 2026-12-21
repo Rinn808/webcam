@@ -18,8 +18,19 @@ from focuscam.behavior.states import BehaviorResult
 from focuscam.behavior.states import BehaviorState as S
 from focuscam.fps import FPSCounter
 from focuscam.settings import JournalSettings, Settings
-from focuscam.storage.journal import ActivityJournal, Event
-from focuscam.storage.report import duration_text, export_csv, summarize
+from focuscam.storage.journal import (
+    OTHER_PERSON,
+    SCHEMA,
+    ActivityJournal,
+    Company,
+    Event,
+)
+from focuscam.storage.report import (
+    describe_company,
+    duration_text,
+    export_csv,
+    summarize,
+)
 
 WALL = 1_700_000_000.0
 
@@ -175,7 +186,7 @@ def test_app_records_and_reports(config: Settings, clock, tmp_path, caplog) -> N
             status,
         )
         baseline = Mock() if calibrated else None
-        return AnalysisResult(None, baseline, 1, False, True, False, focus)
+        return AnalysisResult(None, baseline, 1, False, True, False, focus, others=1)
 
     # Giây 0 đang hiệu chuẩn, 1–3 đọc sách, từ giây 4 dùng điện thoại.
     plan = [result(A.UNKNOWN, calibrated=False)] + [result(A.READING)] * 3
@@ -201,6 +212,106 @@ def test_app_records_and_reports(config: Settings, clock, tmp_path, caplog) -> N
     assert journal.events[0].duration == pytest.approx(3.0)
     assert journal.closed and app.journal is None
     assert "Báo cáo phiên" in caplog.text
+    assert "Có người khác bên cạnh" in caplog.text
     assert len(list((tmp_path / "r").glob("phien_*.csv"))) == 1
     shown = window.show.call_args_list[2].kwargs["events"]
     assert shown[0].activity == A.READING
+
+
+def crowd(journal, config, clock, others: int, score: float, seconds: int) -> None:
+    """Mỗi giây một khung với số người khác và điểm cho trước."""
+    result = config.activity.result(A.WORKING_SCREEN, 0.8)
+    for _ in range(seconds):
+        journal.update(result, score, clock.now(), others)
+        clock.advance(1)
+
+
+def test_company_time_and_context_rows(journal, config, clock) -> None:
+    """Mỗi đoạn cùng số người một dòng; điểm tính theo thời gian của từng vế."""
+    crowd(journal, config, clock, 0, 80, 10)
+    crowd(journal, config, clock, 1, 60, 20)
+    crowd(journal, config, clock, 2, 60, 5)
+    journal.close(clock.now())
+    rows_ = rows(journal, "context_events")
+    assert [(r[1], r[4]) for r in rows_] == [(OTHER_PERSON, 1), (OTHER_PERSON, 2)]
+    assert [r[3] - r[2] for r in rows_] == [pytest.approx(20), pytest.approx(4)]
+    company = journal.company  # Còn đọc được sau khi đóng
+    assert company.seconds == pytest.approx(24, abs=0.1)
+    assert company.score_with == pytest.approx(60) and company.score_alone == 80
+
+
+def test_company_counts_absent_time_but_not_its_score(journal, config, clock) -> None:
+    """Người dùng đi vắng còn người khác: tính giờ có người, không tính điểm."""
+    crowd(journal, config, clock, 1, 60, 10)
+    gone = config.activity.result(A.ABSENT, 0.9)
+    for _ in range(10):
+        journal.update(gone, 0, clock.now(), 1)
+        clock.advance(1)
+    journal.update(gone, 0, clock.now(), 1)
+    company = journal.company
+    assert company.seconds == pytest.approx(20)
+    assert company.score_with == pytest.approx(60) and company.score_alone is None
+
+
+def test_interrupt_closes_stretch_and_skips_pause(journal, config, clock) -> None:
+    """Tạm dừng đóng đoạn đang mở và khoảng dừng không được cộng."""
+    crowd(journal, config, clock, 1, 70, 5)
+    journal.interrupt()
+    assert len(rows(journal, "context_events")) == 1
+    clock.advance(60)
+    crowd(journal, config, clock, 1, 70, 3)
+    assert journal.company.seconds == pytest.approx(4 + 2)
+    journal.close(clock.now())
+    assert len(rows(journal, "context_events")) == 2
+
+
+def test_context_row_does_not_commit_per_frame(journal, config, clock) -> None:
+    """Số người nhấp nháy từng khung không thêm lần ghi đĩa nào."""
+    crowd(journal, config, clock, 0, 70, 1)
+    commits = 0
+    real = journal._db
+
+    class Counting:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def commit(self) -> None:
+            nonlocal commits
+            commits += 1
+            real.commit()
+
+    journal._db = Counting()
+    result = config.activity.result(A.WORKING_SCREEN, 0.8)
+    for i in range(20):  # Cùng một giây, nên chỉ có khung đầu ghi mẫu
+        journal.update(result, 70, clock.now() - 0.9 + i / 100, i % 2)
+    assert commits == 0
+    journal._db = real
+
+
+def test_old_database_without_context_table(config, clock, tmp_path) -> None:
+    """Cơ sở dữ liệu tạo bằng SCHEMA cũ vẫn dùng tiếp, dữ liệu cũ còn nguyên."""
+    path = tmp_path / "old.sqlite"
+    old = SCHEMA.split("CREATE TABLE IF NOT EXISTS context_events")[0]
+    db = sqlite3.connect(path)
+    db.executescript(old)
+    db.execute("INSERT INTO sessions(start) VALUES (5)")
+    db.commit()
+    db.close()
+    cfg = replace(config.journal, path=path, reports_dir=tmp_path)
+    fresh = ActivityJournal(cfg, clock, config.activity.level_labels, wall=lambda: WALL)
+    crowd(fresh, config, clock, 1, 70, 3)
+    fresh.close(clock.now())
+    assert rows(fresh, "sessions")[0][:2] == (1, 5)
+    assert len(rows(fresh, "context_events")) == 1
+
+
+def test_describe_company() -> None:
+    """Không có người khác thì không in; thiếu một vế thì ghi chưa có."""
+    assert describe_company(Company(0, None, 80)) is None
+    assert describe_company(Company(720, 71.2, 77.6)) == (
+        "  Có người khác bên cạnh: 12 phút · điểm 71 khi có người, 78 khi một mình"
+    )
+    assert describe_company(Company(30, None, None)) == (
+        "  Có người khác bên cạnh: 30 giây ·"
+        " điểm chưa có khi có người, chưa có khi một mình"
+    )

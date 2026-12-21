@@ -25,7 +25,13 @@ from .speech.pipeline import Caption, SpeechPipeline
 from .storage.journal import ActivityJournal
 from .storage.labels import HINT, KEYS, NAMES, TrueLabel
 from .storage.recording import Recorder
-from .storage.report import describe, describe_alerts, export_csv, summarize
+from .storage.report import (
+    describe,
+    describe_alerts,
+    describe_company,
+    export_csv,
+    summarize,
+)
 from .ui.window import PreviewWindow
 from .utils.advisor import ProfileAdvisor
 from .utils.profiler import PROCESSING, PROFILER
@@ -258,7 +264,9 @@ class FocusCamApp:
             # Vắng quá lâu: không ghi phiên, camera vẫn chạy để biết khi nào quay lại.
             self._guard(ActivityJournal.interrupt)
             return
-        started = self._guard(lambda j: j.update(activity.result, focus.score, now))
+        started = self._guard(
+            lambda j: j.update(activity.result, focus.score, now, result.others)
+        )
         if started and self.snapshots is not None:
             self._snapshot(frame, str(activity.result.activity))
 
@@ -310,6 +318,8 @@ class FocusCamApp:
                 return
             report = summarize(journal.events)
             logger.info("%s", describe(report, f"phiên #{session}", journal.levels))
+            if company := describe_company(journal.company):
+                logger.info("%s", company)
             path = export_csv(journal.events, journal.reports_dir, session)
             logger.info("Đã xuất CSV: %s", path)
         except (sqlite3.Error, OSError) as exc:

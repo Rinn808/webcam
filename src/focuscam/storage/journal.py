@@ -29,7 +29,21 @@ CREATE TABLE IF NOT EXISTS alerts(
 CREATE TABLE IF NOT EXISTS transcripts(
     session_id INTEGER NOT NULL REFERENCES sessions(id), ts REAL NOT NULL,
     mode TEXT NOT NULL, text TEXT NOT NULL, confidence REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS context_events(
+    session_id INTEGER NOT NULL REFERENCES sessions(id),
+    context TEXT NOT NULL, start_ts REAL NOT NULL, end_ts REAL NOT NULL,
+    others INTEGER NOT NULL);
 """
+OTHER_PERSON = "OTHER_PERSON_PRESENT"
+
+
+@dataclass(frozen=True)
+class Company:
+    """Thời gian có người khác trong khung và điểm trung bình theo thời gian."""
+
+    seconds: float
+    score_with: float | None  # Chỉ tính lúc người dùng có mặt
+    score_alone: float | None
 
 
 @dataclass(frozen=True)
@@ -96,15 +110,34 @@ class ActivityJournal:
         self._next_sample: float | None = None
         self._alert_rows: dict[AlertRecord, int] = {}
         self.closed = False
+        self._last: tuple[float, int, float, bool] | None = (
+            None  # ts, others, điểm, có mặt
+        )
+        self._stretch: tuple[int, float, float] | None = None  # others, start, end
+        self._company_s = 0.0
+        self._present_s = [0.0, 0.0]  # Chỉ lúc có mặt: [một mình, có người]
+        self._score_s = [0.0, 0.0]  # Tổng điểm × giây, cùng thứ tự
+
+    @property
+    def company(self) -> Company:
+        """Còn đọc được sau khi đóng phiên."""
+        alone, with_ = (
+            total / seconds if seconds else None
+            for total, seconds in zip(self._score_s, self._present_s, strict=True)
+        )
+        return Company(self._company_s, with_, alone)
 
     def _insert(self, sql: str, values: tuple[object, ...]) -> int:
         row = self._db.execute(sql, values).lastrowid
         assert row is not None
         return row
 
-    def update(self, result: ActivityResult, score: float, now: float) -> bool:
+    def update(
+        self, result: ActivityResult, score: float, now: float, others: int = 0
+    ) -> bool:
         """Trả True khi bắt đầu một sự kiện mới."""
         ts = self._offset + now
+        self._count_company(ts, others, score, result.attention)
         changed = self._open is None or self._open.result.activity != result.activity
         if changed:
             self._close(end=ts)
@@ -124,8 +157,39 @@ class ActivityJournal:
             self._next_sample = due if due > now else now + step
         return changed
 
+    def _count_company(
+        self, ts: float, others: int, score: float, attention: AttentionLevel
+    ) -> None:
+        """Khoảng giữa hai lần cập nhật thuộc về giá trị của lần trước."""
+        if self._last is not None:
+            last_ts, was, was_score, was_present = self._last
+            seconds = ts - last_ts
+            self._company_s += seconds if was else 0.0
+            if was_present:
+                self._present_s[was > 0] += seconds
+                self._score_s[was > 0] += was_score * seconds
+        self._last = (ts, others, score, attention != AttentionLevel.ABSENT)
+        if self._stretch is not None and self._stretch[0] != others:
+            self._close_stretch(ts)
+        if others > 0:
+            first = self._stretch[1] if self._stretch else ts
+            self._stretch = (others, first, ts)
+
+    def _close_stretch(self, end: float | None = None) -> None:
+        # Không commit ở đây: số người nhấp nháy từng khung, đã có commit mỗi giây.
+        if self._stretch is None:
+            return
+        others, start, last = self._stretch
+        self._stretch = None
+        self._db.execute(
+            "INSERT INTO context_events VALUES (?, ?, ?, ?, ?)",
+            (self.session, OTHER_PERSON, start, last if end is None else end, others),
+        )
+
     def interrupt(self) -> None:
         """Tạm dừng hoặc hiệu chuẩn lại: đóng sự kiện tại lần thấy cuối."""
+        self._last = None
+        self._close_stretch()
         self._close()
         self._next_sample = None
 
@@ -194,6 +258,7 @@ class ActivityJournal:
         if not self.closed:
             self.closed = True
             try:
+                self._close_stretch()
                 self._close()
                 self._db.execute(
                     "UPDATE sessions SET end = ? WHERE id = ?",

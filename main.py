@@ -186,8 +186,8 @@ def main() -> int:
     try:
         config = load_settings()
         if args.replay is not None:
-            events = replay(read_recording(args.replay), config, build_monitor)
-            print(describe_replay(events, config))
+            events, company = replay(read_recording(args.replay), config, build_monitor)
+            print(describe_replay(events, company, config))
             return 0
         if not args.check:
             migrate(ROOT, config.data_dir)

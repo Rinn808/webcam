@@ -7,9 +7,15 @@ from pathlib import Path
 from .behavior.monitor import BehaviorMonitor, FocusStatus
 from .clock import Clock
 from .settings import Settings
-from .storage.journal import ActivityJournal, Event
+from .storage.journal import ActivityJournal, Company, Event
 from .storage.recording import Entry, Recording
-from .storage.report import clock_text, describe, duration_text, summarize
+from .storage.report import (
+    clock_text,
+    describe,
+    describe_company,
+    duration_text,
+    summarize,
+)
 
 
 @dataclass
@@ -53,8 +59,8 @@ def play(
 
 def replay(
     recording: Recording, config: Settings, build_monitor: MonitorFactory
-) -> list[Event]:
-    """Trả chuỗi hành động; phiên gốc trong SQLite không bị đụng tới."""
+) -> tuple[list[Event], Company]:
+    """Trả chuỗi hành động và thời gian có người khác; SQLite gốc không bị đụng tới."""
     # shortcut: không chạy cảnh báo, nên đoạn vắng trên 5 phút vẫn được tính;
     # thêm AlertEngine với kênh rỗng khi cần gỡ lỗi luật báo.
     clock = ReplayClock()
@@ -72,12 +78,12 @@ def replay(
         if entry.baseline is None or focus.activity is None:
             journal.interrupt()
         else:
-            journal.update(focus.activity.result, focus.score, entry.now)
+            journal.update(focus.activity.result, focus.score, entry.now, entry.others)
     journal.close(clock.now())
-    return journal.events
+    return journal.events, journal.company
 
 
-def describe_replay(events: list[Event], config: Settings) -> str:
+def describe_replay(events: list[Event], company: Company, config: Settings) -> str:
     """Dòng thời gian từng hành động rồi đến báo cáo tổng hợp."""
     if not events:
         return "Tệp ghi không có đoạn nào sau khi hiệu chuẩn."
@@ -87,4 +93,5 @@ def describe_replay(events: list[Event], config: Settings) -> str:
         for e in events
     ]
     report = describe(summarize(events), "phát lại", config.activity.level_labels)
-    return "\n".join([*lines, "", report])
+    extra = describe_company(company)
+    return "\n".join([*lines, "", report, *([extra] if extra else [])])

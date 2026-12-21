@@ -205,3 +205,20 @@ def test_old_files_read_with_no_others() -> None:
     """Tệp mẫu và tệp version 1 chưa có khóa others."""
     entries = [e for e in read_recording(SAMPLE).entries if e]
     assert entries and {e.others for e in entries} == {0}
+
+
+def test_replay_prints_company_line(monkeypatch, capsys, tmp_path: Path) -> None:
+    """Bản ghi có người khác thì in thêm dòng; tệp mẫu thì không."""
+    lines = SAMPLE.read_text(encoding="utf-8").splitlines()
+    mixed = [lines[0]]
+    for i, line in enumerate(lines[1:]):
+        data = json.loads(line)
+        if data is not None and i >= len(lines) // 2:
+            data["others"] = 1
+        mixed.append(json.dumps(data))
+    path = tmp_path / "crowd.jsonl"
+    path.write_text("\n".join(mixed) + "\n", encoding="utf-8")
+    assert _main(monkeypatch, path) == 0
+    assert "Có người khác bên cạnh:" in capsys.readouterr().out
+    assert _main(monkeypatch, SAMPLE) == 0
+    assert "Có người khác" not in capsys.readouterr().out

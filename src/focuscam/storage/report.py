@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..activity.states import AttentionLevel
 from ..alerts.engine import AlertRecord
-from .journal import Event
+from .journal import Company, Event
 
 DISTRACTING = {AttentionLevel.DISTRACTED, AttentionLevel.DROWSY}
 TOP_DISTRACTIONS = 3
@@ -109,6 +109,21 @@ def describe_alerts(records: list[AlertRecord], labels: dict[str, str]) -> str:
     lines.append(f"  Thời gian phản hồi trung bình: {average}")
     lines.append(f"  Kích hoạt nhiều nhất: {labels[counts.most_common(1)[0][0]]}")
     return "\n".join(lines)
+
+
+def describe_company(company: Company) -> str | None:
+    """Một dòng cho báo cáo cuối phiên; không có người khác thì không in."""
+    if not company.seconds:
+        return None
+
+    def points(score: float | None) -> str:
+        return "chưa có" if score is None else f"{score:.0f}"
+
+    return (
+        f"  Có người khác bên cạnh: {duration_text(company.seconds)}"
+        f" · điểm {points(company.score_with)} khi có người,"
+        f" {points(company.score_alone)} khi một mình"
+    )
 
 
 def describe(report: Report, name: str, levels: dict[AttentionLevel, str]) -> str:
