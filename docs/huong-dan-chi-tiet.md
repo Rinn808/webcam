@@ -19,6 +19,19 @@ Muốn mở đúng thư mục từ Terminal, gõ `cd ` rồi kéo thư mục `fo
 2. Ngồi lùi dần và nghiêng màn hình từng chút đến khi thấy **trọn đầu, hai vai và phần ngực**. Chừa khoảng trống trên đầu để vươn vai. Nếu chỉ thấy mặt, đưa máy ra xa hơn.
 3. Để thử viết, cho phần mép bàn, cổ tay và bàn tay cầm bút lọt vào cạnh dưới ảnh. Đưa sách hoặc cốc vào vùng sáng. Nếu góc đã thay đổi, bấm `c` rồi nhìn thẳng trong 5 giây để lấy lại mốc.
 
+### Checklist khi có người khác
+
+Cần một người nữa. **Xin phép họ trước.** Cách app phân biệt hai người nằm ở [phần giải thích](#bám-đúng-bạn-khi-có-người-khác).
+
+- [ ] Ngồi một mình đến khi hiện **Đã hiệu chuẩn**: không có dòng số người.
+- [ ] Nhờ người kia đi ngang qua khung hình, có lúc gần camera hơn bạn: khung màu vẫn ở mặt bạn, nhãn không đổi.
+- [ ] Người kia ngồi cạnh: có dòng **2 người trong khung · đang theo dõi bạn**, quanh mặt họ là viền xám mảnh, không có nhãn.
+- [ ] Người kia cầm điện thoại, ăn, uống: nhãn của bạn không đổi. Đến lượt bạn cầm điện thoại: vẫn hiện **Dùng điện thoại**.
+- [ ] Nói chuyện với họ: nhãn **Nói chuyện**, lý do **Đang nói chuyện với người bên cạnh**. Đây là suy đoán, app không biết bạn đang nói với ai.
+- [ ] Bạn rời ghế, người kia ở lại: sau khoảng 3–5 giây hiện **Vắng mặt** và dòng **Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C**. Ngồi lại chỗ cũ: nhãn trở lại, không phải lấy mốc mới.
+- [ ] Bấm `f`, ghi FPS và hai dòng `pose`, `hands` lúc một mình rồi lúc có hai người. [README](../README.md#số-đo) chưa có số này với người thật.
+- [ ] Bấm `q`: báo cáo có dòng **Có người khác bên cạnh** kèm hai điểm trung bình.
+
 ### Checklist bước 7.1: tầng nền tảng
 
 - [ ] Chạy `.venv/bin/python main.py`. Terminal báo đã chép lịch sử cũ. `open ~/Library/Application\ Support/FocusCam` có `focuscam.sqlite`, `calibration.json` và `reports`; thư mục `data/` cũ trong dự án vẫn còn.
@@ -120,7 +133,7 @@ Khi mất mặt mà hành động là **Có thể đang ngủ**, khung bao mũi,
 
 **Phông chữ.** Mọi chữ trên giao diện vẽ bằng Pillow vì `cv2.putText` không có dấu tiếng Việt. Phông Be Vietnam Pro đi kèm dự án. Đổi `overlay.font_path` và `overlay.font_bold_path` sang tệp `.ttf` khác nếu cần; thiếu tệp thì ứng dụng báo lỗi cấu hình.
 
-**Nhật ký.** Tệp `focuscam.sqlite` trong [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) có bốn bảng, thời gian lưu là epoch giây.
+**Nhật ký.** Tệp `focuscam.sqlite` trong [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) có sáu bảng, thời gian lưu là epoch giây.
 
 | Bảng | Khi nào ghi |
 | --- | --- |
@@ -128,10 +141,24 @@ Khi mất mặt mà hành động là **Có thể đang ngủ**, khung bao mũi,
 | `activity_events(session_id, activity, attention, start_ts, end_ts, duration_s, avg_confidence)` | Chỉ khi hành động **đã làm mượt** đổi, khi tạm dừng hoặc khi thoát. Ngồi làm việc 30 phút liền chỉ tạo một dòng. |
 | `samples(session_id, ts, activity, attention, focus_score)` | Một dòng mỗi `journal.sample_s` giây, không phụ thuộc FPS. |
 | `alerts(session_id, ts, rule, level, acknowledged, response_time_s)` | Mỗi lần báo một dòng; cập nhật `acknowledged` và `response_time_s` khi bạn quay về xanh. |
+| `transcripts(session_id, ts, mode, text, confidence)` | Mỗi câu phụ đề một dòng, chỉ khi bật `speech.save_transcripts`. |
+| `context_events(session_id, context, start_ts, end_ts, others)` | Mỗi đoạn liên tục có cùng số người khác (`others`) là một dòng, `context` là `OTHER_PERSON_PRESENT`. Một mình thì không ghi. |
 
 Chỉ ghi sau khi hiệu chuẩn xong. Lỗi ghi ổ đĩa chỉ dừng nhật ký và báo trong Terminal, camera vẫn chạy. Báo cáo tính trên thời gian đã ghi, không tính lúc tạm dừng. Chuỗi tập trung nối các hành động xanh liền nhau, ví dụ đọc rồi viết, và đứt khi có hành động khác màu hoặc tạm dừng. Tên bốn mức trong báo cáo lấy từ `activity.level_labels`. Xem lại dữ liệu cũ bằng `sqlite3 ~/Library/Application\ Support/FocusCam/focuscam.sqlite "SELECT * FROM sessions"`.
 
 **Lưu ảnh.** `journal.save_snapshots` mặc định `false`. Khi bật, mỗi lần hành động đổi ghi một ảnh JPEG khung hình gốc vào `snapshots/` của thư mục dữ liệu. Ảnh chứa khuôn mặt, chỉ bật khi cần kiểm tra luật và xóa sau khi dùng.
+
+### Bám đúng bạn khi có người khác
+
+App nhớ vị trí và cỡ mặt bạn ở khung trước rồi tìm mặt khớp nhất ở khung sau. Mặt to hơn không được ưu tiên.
+
+**IoU** cho biết hai khung mặt chồng nhau bao nhiêu: diện tích phần chung chia cho diện tích cả hai cùng phủ. Ví dụ khung 200 × 250 px dịch sang phải 20 px: phần chung là 180 × 250 = 45.000 px², phần phủ là 50.000 + 50.000 − 45.000 = 55.000 px², nên IoU = 45.000 / 55.000 ≈ 0,82. Từ 0,3 trở lên là cùng một người. Mặt người ngồi cạnh không chồng lên nên IoU bằng 0. Nếu bạn cử động nhanh làm IoU thấp hơn 0,3, app vẫn nhận khi tâm mặt lệch không quá một cỡ mặt. Cả hai trường hợp, mặt không được to hoặc nhỏ đi quá 1,6 lần.
+
+- **Quét:** mỗi 10 khung, app tìm mọi mặt một lần, tối đa 3 mặt kể cả bạn. Mặt người khác được tô xám trong bản sao của ảnh để bộ bám không nhảy sang họ. Hình bạn thấy không đổi.
+- **Chọn bạn:** lúc mở app, khi bấm `c` và khi bấm `p` để chạy tiếp, app chọn mặt to và gần giữa khung nhất.
+- **Tay và vật:** khi có người khác, app nhận tối đa 2 dáng và 4 tay. Tay thuộc về người có cổ tay gần nhất, không rõ thì xét tay nằm trong khung thân của ai. Vật thuộc về người có mặt hoặc tay gần nhất. Chỉ phần của bạn được đưa vào luật.
+
+Các ngưỡng nằm ở `primary_person` trong [config/default.yaml](../config/default.yaml). Những trường hợp dễ sai nằm ở [Giới hạn](../README.md#giới-hạn).
 
 ### Từ tín hiệu đến hành động
 
@@ -147,10 +174,10 @@ Luật Phase 3 tiếp tục phân tích khuôn mặt. `ActivityRecognizer` kết
 Trong [config/default.yaml](../config/default.yaml), `activity.entries` chọn mức, nhãn tiếng Việt, lý do mặc định và điểm cho từng hành động. `activity.colors` đặt màu theo mức. `activity.priority` xếp luật ưu tiên cao trước. Hành động thiếu bằng chứng nhận nhãn `UNKNOWN`, dùng chung màu xám với `ABSENT` và giữ nguyên điểm. Chỉ `ABSENT` thực sự mới trừ điểm vắng mặt. Thoát và chạy lại sau khi sửa YAML.
 
 - Mặc định đọc, viết và làm việc dùng mức `FOCUSED` (+2 điểm/giây). Dùng điện thoại −4, ăn, uống, chạm mặt và vươn vai −1 mỗi giây. Ngủ dùng mức `DROWSY` (−5). Các hành động kế thừa dùng bảng điểm Phase 3 bên dưới.
-- Nhận diện tư thế gục cần mất dấu mặt và mũi thấp hơn đường vai trên 0,65 giây. Nhắm mắt liên tục trên 10 giây cũng đủ kích hoạt `SLEEPING`. Để báo `ABSENT`, phải mất mặt, tư thế, tay và cả nhãn người của YOLO trên 3 giây. Nhãn `UNKNOWN` phù hợp khi còn thấy người nhưng thiếu dấu hiệu cụ thể.
+- Nhận diện tư thế gục cần mất dấu mặt và mũi thấp hơn đường vai trên 0,65 giây. Nhắm mắt liên tục trên 10 giây cũng đủ kích hoạt `SLEEPING`. Để báo `ABSENT`, phải mất mặt, tư thế, tay và cả nhãn người của YOLO trên 3 giây. Khi có người khác, chỉ tính phần của bạn. Nhãn `UNKNOWN` phù hợp khi còn thấy người nhưng thiếu dấu hiệu cụ thể.
 - Bộ nhận diện dùng lại hysteresis của Phase 3 và biểu quyết theo **thời lượng** trong 0,65 giây. Khi đang đổi nhãn, điểm tạm giữ. Cửa sổ thời gian được ngắt khi tạm dừng hoặc hiệu chuẩn lại. Chỉ nhịp chạy các detector phụ được đặt theo số khung hình.
 
-**Giới hạn độ chính xác** — Tín hiệu là ước lượng cho một người. Camera chỉ đo hình chiếu 2D nên tay đi ngang mặt có thể trông giống chạm má. Gõ phím dễ bị nhầm với viết, nói có thể giống nhai. Đồ vật nhỏ, bị tay che, nằm ngoài khung hoặc thiếu ánh sáng dễ bị bỏ sót. Khi đầu và vai bị che hoàn toàn, camera có thể bỏ lỡ tư thế gục. Phần trăm thể hiện độ mạnh của dấu hiệu hoặc điểm của mô hình phát hiện vật thể. Chưa có kiểm định độ chính xác trên tập video gán nhãn thực tế.
+**Giới hạn độ chính xác** — Tín hiệu là ước lượng cho một người là bạn, kể cả khi có người khác trong khung. Camera chỉ đo hình chiếu 2D nên tay đi ngang mặt có thể trông giống chạm má. Gõ phím dễ bị nhầm với viết, nói có thể giống nhai. Đồ vật nhỏ, bị tay che, nằm ngoài khung hoặc thiếu ánh sáng dễ bị bỏ sót. Khi đầu và vai bị che hoàn toàn, camera có thể bỏ lỡ tư thế gục. Phần trăm thể hiện độ mạnh của dấu hiệu hoặc điểm của mô hình phát hiện vật thể. Chưa có kiểm định độ chính xác trên tập video gán nhãn thực tế.
 
 ### Kiểm tra lại các luật Phase 3
 
@@ -337,7 +364,7 @@ Ví dụ hai khoảng dọc 4 và 8 px, rộng 20 px thì EAR bằng 0,30. Nếu
 | Tệp trong dự án | Vai trò |
 | --- | --- |
 | [download_model.py](../download_model.py), [model.py](../src/focuscam/model.py), [files.py](../src/focuscam/files.py) | Tải, kiểm tra model và ghi tệp an toàn. Model nằm ở `models/face_landmarker.task`. |
-| [detectors](../src/focuscam/detectors/__init__.py), [base.py](../src/focuscam/detectors/base.py), [face.py](../src/focuscam/detectors/face.py) | Giao diện chung và MediaPipe Face Landmarker cho một người. |
+| [detectors](../src/focuscam/detectors/__init__.py), [base.py](../src/focuscam/detectors/base.py), [face.py](../src/focuscam/detectors/face.py) | Giao diện chung và MediaPipe Face Landmarker, một hoặc nhiều mặt. |
 | [features](../src/focuscam/features/__init__.py), [geometry.py](../src/focuscam/features/geometry.py), [eye.py](../src/focuscam/features/eye.py), [mouth.py](../src/focuscam/features/mouth.py), [head_pose.py](../src/focuscam/features/head_pose.py), [extractor.py](../src/focuscam/features/extractor.py) | Tính các chỉ số và tạo `FrameFeatures`. |
 | [calibration](../src/focuscam/calibration/__init__.py), [session.py](../src/focuscam/calibration/session.py), [storage.py](../src/focuscam/calibration/storage.py) | Tách việc lấy trung vị khỏi ghi tệp JSON. |
 | [analysis.py](../src/focuscam/analysis.py), [app.py](../src/focuscam/app.py), [main.py](../main.py), [stream.py](../src/focuscam/camera/stream.py) | Nối các thành phần, xử lý phím, nhả tài nguyên. |
@@ -376,7 +403,7 @@ Bộ pytest dùng dữ liệu giả, không bật webcam. Trong lần kiểm tra
 
 **Các luồng** — Luồng camera giữ khung mới nhất. Luồng phân tích chạy khuôn mặt, tư thế, tay và bộ luật cho khung N trong lúc luồng chính vẽ khung N−1 cùng kết quả của chính nó. YOLO có luồng riêng. Cửa sổ và phím bấm luôn ở luồng chính như macOS yêu cầu.
 
-**Nhịp mặc định** — Khuôn mặt chạy mỗi khung, tư thế mỗi 3 khung. Tay chạy mỗi 3 khung khi thấy cổ tay hoặc bàn tay, mỗi 6 khung khi không thấy. YOLO chạy mỗi 0,5 giây và bỏ kết quả quá 0,8 giây. Khi FPS dưới `quality.target_fps` suốt `hold_s` giây, các nhịp này giãn gấp 2 rồi gấp 3, và tăng lại khi FPS đạt `recover_fps`. Webcam chỉ cấp 15 FPS vì phòng tối thì không bị tính là máy chậm.
+**Nhịp mặc định** — Khuôn mặt chạy mỗi khung, thêm một lượt quét mọi mặt mỗi 10 khung. Tư thế chạy mỗi 3 khung. Tay chạy mỗi 3 khung khi thấy cổ tay hoặc bàn tay, mỗi 6 khung khi không thấy. YOLO chạy mỗi 0,5 giây và bỏ kết quả quá 0,8 giây. Khi FPS dưới `quality.target_fps` suốt `hold_s` giây, các nhịp này giãn gấp 2 rồi gấp 3, và tăng lại khi FPS đạt `recover_fps`. Webcam chỉ cấp 15 FPS vì phòng tối thì không bị tính là máy chậm.
 
 **Đọc số đo** — Nhấn `f` khi chạy. Khi thoát, bảng trung bình được in ra Terminal và lưu vào `reports/phien_N_hieu_nang.txt`. Dòng `(luồng nền)` chạy song song nên không cộng vào thời gian mỗi khung.
 
@@ -400,4 +427,4 @@ Bộ pytest dùng dữ liệu giả, không bật webcam. Trong lần kiểm tra
 
 ## Quyền riêng tư
 
-Chỉ sử dụng để tự theo dõi. Hãy bảo đảm những người khác trong khung hình biết và đồng ý. FocusCam xử lý hình ảnh trên máy, không gửi dữ liệu camera qua mạng. Mặc định không ghi ảnh, video hoặc âm thanh. Trên ổ đĩa, [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) chỉ có bốn số hiệu chuẩn ở `calibration.json`, nhật ký hành động và điểm ở `focuscam.sqlite`, và CSV trong `reports/`. Bản cũ trong `data/` và `reports/` của dự án vẫn còn nếu bạn chưa xóa. Âm thanh chỉ ở trong bộ nhớ; văn bản phụ đề chỉ được lưu khi bật `speech.save_transcripts`. Mẫu môi trong `lips` là số đo, không có ảnh. Phím `r` ghi thêm số đo, không có ảnh, vào `recordings/`. Các tệp này cho biết bạn làm gì và lúc nào, nên đừng chia sẻ nếu chưa xem lại. Xóa chúng sau khi thoát nếu không cần lịch sử. Ảnh chỉ được lưu khi bạn tự bật `journal.save_snapshots`. Khi rời bàn, nhấn `p` và kiểm tra chỉ báo **Camera đã tắt** hoặc thoát bằng `q`.
+Chỉ sử dụng để tự theo dõi. Hãy bảo đảm những người khác trong khung hình biết và đồng ý. FocusCam xử lý hình ảnh trên máy, không gửi dữ liệu camera qua mạng. Mặc định không ghi ảnh, video hoặc âm thanh. Trên ổ đĩa, [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) chỉ có bốn số hiệu chuẩn ở `calibration.json`, nhật ký hành động, điểm và số người khác trong khung ở `focuscam.sqlite`, và CSV trong `reports/`. Bản cũ trong `data/` và `reports/` của dự án vẫn còn nếu bạn chưa xóa. Âm thanh chỉ ở trong bộ nhớ; văn bản phụ đề chỉ được lưu khi bật `speech.save_transcripts`. Mẫu môi trong `lips` là số đo, không có ảnh. Phím `r` ghi thêm số đo, không có ảnh, vào `recordings/`. App lọc người khác ra khỏi tệp này, nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Các tệp này cho biết bạn làm gì và lúc nào, nên đừng chia sẻ nếu chưa xem lại. Xóa chúng sau khi thoát nếu không cần lịch sử. Ảnh chỉ được lưu khi bạn tự bật `journal.save_snapshots`. Khi rời bàn, nhấn `p` và kiểm tra chỉ báo **Camera đã tắt** hoặc thoát bằng `q`.

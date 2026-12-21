@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from conftest import FakeClock
-from world import FPS, Desk, body_box, body_pose, mouth
+from world import FPS, WIDTH, Desk, body_box, body_pose, mouth
 
 from focuscam.analysis import AnalysisResult
 from focuscam.detectors.observations import Box, Hand, ObjectBox, Point
@@ -47,6 +47,26 @@ def desk(
 def labels(results: list[AnalysisResult]) -> list[str]:
     """Nhãn hiển thị của từng khung."""
     return [r.focus.activity.result.activity.value for r in results]
+
+
+def test_passer_by(desk: Desk) -> None:
+    """Người lạ mặt to hơn đi từ mép trái tới sát mặt tôi rồi quay ra trong 3 giây."""
+    mine = desk.features
+    theirs = replace(mine, yaw=mine.yaw + 40)
+    desk.analysis.extractor.extract.side_effect = lambda face, *_: (
+        face and (mine if face.points[0, 0] == pytest.approx(ME[0] * WIDTH) else theirs)
+    )
+    seen = []
+    for i in range(3 * FPS):
+        left = 0.16 * (1 - abs(i / (1.5 * FPS) - 1))  # Sát nhất: mép mặt chạm mặt tôi
+        desk.world.enter("passer", (left, 0.20, left + 0.24, 0.80))
+        seen += desk.run(1 / FPS)
+    desk.world.leave("passer")
+    assert any(r.other_faces for r in seen)
+    seen += desk.run(3)
+    assert all(r.features == mine for r in seen)
+    assert set(labels(seen)) == {"WORKING_SCREEN"}
+    assert seen[-1].others == 0
 
 
 def leave_stranger_behind(desk: Desk) -> list[str]:

@@ -11,7 +11,7 @@ FocusCam dùng webcam của máy Mac hoặc Windows để ước lượng bạn 
 - **Mốc cá nhân.** Nhìn thẳng 5 giây đầu phiên để lấy góc đầu, độ mở mắt và miệng của riêng bạn.
 - **Điểm tập trung 0–100**, số lần chớp mắt, PERCLOS (tỉ lệ thời gian nhắm mắt) và lịch sử màu 60 giây.
 - **Nhắc nhở leo thang**: banner, thông báo của hệ điều hành, âm thanh, giọng đọc tiếng Việt. Có hoãn, Không làm phiền và giờ yên lặng.
-- **Nhật ký SQLite, báo cáo cuối phiên và CSV.**
+- **Nhật ký SQLite, báo cáo cuối phiên và CSV.** Nếu có người khác bên cạnh, báo cáo thêm một dòng: bao lâu, điểm lúc có người và lúc một mình.
 - **Phụ đề lời nói** bằng Whisper trên máy, hoặc đọc khẩu hình một bộ từ cố định khi mic tắt.
 - **Tự giãn nhịp nhận diện** khi máy chậm, kèm bảng đo từng giai đoạn.
 - **Ghi và phát lại số đo** để gỡ lỗi luật mà không cần camera.
@@ -88,13 +88,13 @@ Bấm vào cửa sổ FocusCam trước khi dùng phím.
 | `l` | Ẩn hoặc hiện trục 3D của đầu |
 | `f` | Ẩn hoặc hiện bảng hiệu năng, có độ trễ của khung mặt |
 | `r` | Bắt đầu hoặc dừng ghi số đo |
-| `0`–`6` | Khi đang ghi: gắn nhãn thật để [đánh giá nhận diện](docs/ghi-kich-ban.md) |
+| `0`–`7` | Khi đang ghi: gắn nhãn thật để [đánh giá nhận diện](docs/ghi-kich-ban.md) |
 | `m` | Bật hoặc tắt micro. Trạng thái luôn hiện cạnh tên ứng dụng |
 | `q` | Thoát và in báo cáo |
 
 ### Ghi và phát lại
 
-Phím `r` ghi các con số đo được ở mỗi khung (góc đầu, độ mở mắt, tọa độ vai, tay, vật thể) vào `recordings/*.jsonl` trong [thư mục dữ liệu](#dữ-liệu-người-dùng). Tệp **không chứa ảnh hay video**, khoảng 4 MB mỗi phút.
+Phím `r` ghi các con số đo được ở mỗi khung (góc đầu, độ mở mắt, tọa độ vai, tay, vật thể, số người khác) vào `recordings/*.jsonl` trong [thư mục dữ liệu](#dữ-liệu-người-dùng). Tệp **không chứa ảnh hay video**, khoảng 4 MB mỗi phút.
 
 ```bash
 python3 tasks.py replay          # Tệp mẫu trong tests/samples
@@ -184,6 +184,7 @@ Thoát và mở lại ứng dụng sau khi sửa. Khóa hoặc giá trị sai s�
 | `quality` | FPS mục tiêu và các mức giãn nhịp |
 | `journal` | Nơi lưu nhật ký, báo cáo, bản ghi số đo; `save_snapshots` mặc định `false` |
 | `face`, `pose`, `calibration` | Ngưỡng nhận diện mặt, góc đầu, thời gian lấy mốc |
+| `primary_person` | Bám đúng bạn khi có người khác: nhịp quét mặt, vị trí và cỡ mặt được lệch bao nhiêu, số mặt, dáng, tay tối đa |
 | `sensors` | Nhịp chạy tư thế, tay, YOLO; `object_device` là `auto`, `coreml`, `cuda`, `openvino` hoặc `cpu` |
 | `behavior`, `scoring` | Ngưỡng góc, mắt, miệng và điểm cộng trừ mỗi giây |
 | `activity` | Nhãn, màu, mức, thứ tự ưu tiên của 15 hành động |
@@ -235,6 +236,8 @@ flowchart LR
 | --- | --- |
 | `app.py`, `main.py` | Vòng lặp chính và chỗ lắp ghép các thành phần |
 | `analysis.py` | Chạy nhận diện, đo, hiệu chuẩn và luật cho một khung |
+| `detectors/primary_person.py` | Mặt nào là của bạn, theo vị trí và cỡ mặt; có người khác trong khung hay không |
+| `detectors/ownership.py` | Tay, dáng và vật nào là của bạn; phần của người khác bị bỏ trước khi vào luật |
 | `behavior`, `activity` | Luật có hai ngưỡng vào/ra và biểu quyết theo thời gian để nhãn không nhảy |
 | `alerts` | Đếm thời lượng, leo thang, chống làm phiền |
 | `storage`, `replay.py`, `evaluation.py` | Nhật ký, báo cáo, ghi, phát lại và chấm số đo |
@@ -294,6 +297,16 @@ Nguyên nhân chính của mức 15 FPS: vòng lặp mất 48 ms trong khi camer
 
 Whisper chạy ở tiến trình riêng nên không tranh GIL với vòng lặp video. Thử với **camera giả**, FPS là 28,3 khi tắt và 28,5 khi đang nhận dạng; câu 3 giây mất khoảng 0,2 giây. Chưa đo với webcam thật. Phát giọng nhắc cũng không đổi FPS (28,7 khi tắt, 28,8 khi phát liên tục) vì tiếng đã được tạo sẵn.
 
+**Khi có người khác trong khung.** Đo ngày 21/12/2026 trên cùng máy M1 Pro (chạy pin), bằng **người vẽ và camera giả 30 FPS**, không phải người thật. Mỗi cảnh 15 giây, bỏ giây đầu, hai lượt xen kẽ rồi lấy trung bình. "Trước" là bản chưa có phần bám đúng bạn.
+
+| Cảnh | FPS trước → sau | Phân tích một khung, ms | 95% số khung dưới, ms |
+| --- | ---: | ---: | ---: |
+| Một mình | 30,0 → 30,0 | 15,8 → 16,5 | 24,8 → 25,0 |
+| Hai người | 30,0 → 29,8 | 15,7 → 17,6 | 24,8 → 26,7 |
+| Bạn đi vắng, người kia ở lại | 30,0 → 30,0 | 16,1 → 14,5 | 24,7 → 26,7 |
+
+Camera giả chặn FPS ở 30 nên hãy so cột ms. Phần tăng chủ yếu do quét mọi mặt mỗi 10 khung. Khi bạn đi vắng, mỗi lần nhận dáng tốn 22,1 ms thay vì 11,9 ms, bù lại phần mặt nhẹ hơn. **Chưa đo được phần dáng và tay của người thứ hai**: với hình vẽ, MediaPipe không thấy bàn tay nào và không thấy dáng nào khi có hai người. Muốn biết số thật, bấm `f` khi có người ngồi cạnh rồi xem FPS và hai dòng `pose`, `hands`.
+
 Tự đo: chạy ứng dụng khoảng một phút rồi bấm `q`. Bảng được lưu ở `reports/phien_N_hieu_nang.txt` trong [thư mục dữ liệu](#dữ-liệu-người-dùng).
 
 ## Phát triển
@@ -311,10 +324,11 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 
 - Hình ảnh và âm thanh chỉ nằm trong bộ nhớ và không gửi qua mạng. Mạng chỉ dùng khi cài thư viện và tải model.
 - Trên đĩa có mốc hiệu chuẩn, nhật ký hành động, điểm và báo cáo trong [thư mục dữ liệu](#dữ-liệu-người-dùng). Bản ghi số đo chỉ có khi bạn bấm `r`.
+- **Người khác trong khung:** app chỉ dùng vị trí và cỡ mặt, không nhận dạng khuôn mặt. Nhật ký chỉ lưu có bao nhiêu người khác và trong khoảng thời gian nào. Bản ghi bằng phím `r` lọc họ ra và chỉ lưu số người. Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ, không phải ảnh, có thể nằm trong tệp.
 - Silero VAD chạy trên máy để biết có giọng người hay không, chỉ khi mic bật. Bản ghi bằng phím `r` giữ lại xác suất này, không giữ âm thanh.
 - Âm thanh nằm trong bộ đệm khoảng 15 giây, bị xóa khi tắt mic và không có tùy chọn lưu ra đĩa. Văn bản phụ đề chỉ vào SQLite khi tự bật `speech.save_transcripts`; nó có thể chứa lời của người khác trong phòng.
 - Mẫu môi trong `lips` là các con số, không có ảnh hay âm thanh.
-- Ảnh chỉ được lưu khi tự bật `journal.save_snapshots`.
+- Ảnh chỉ được lưu khi tự bật `journal.save_snapshots`. Đó là ảnh cả khung hình, gồm cả người khác nếu có.
 - Các tệp này cho biết bạn làm gì và lúc nào. Chúng nằm ngoài thư mục dự án; hãy xem lại trước khi tự chia sẻ.
 - Chỉ dùng để tự theo dõi. Người khác có mặt trong khung hình cần biết và đồng ý.
 
@@ -322,7 +336,15 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 
 - **Ánh sáng:** phòng tối hoặc ngược sáng làm mất mốc khuôn mặt và khiến webcam tự giảm FPS.
 - **Góc camera:** cần thấy đầu, hai vai và tay. Camera đặt lệch hoặc quá gần dễ làm sai nhãn đọc, viết, dùng điện thoại.
-- **Một người:** chỉ theo dõi khuôn mặt đầu tiên.
+- **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Nhận nhầm thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
+  - Ai ngồi đúng chỗ bạn với cỡ mặt tương tự, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
+  - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá một bề rộng mặt thì phải bấm `c`.
+  - Bạn đang một mình và quay mặt đi: người đi ngang có thể bị nhận là bạn. Nếu sau đó app báo "Chưa thấy bạn" dù bạn đã quay lại, bấm `c`.
+  - Tay hai người gần chạm nhau có thể bị lẫn. Có người ngồi sát thì app có thể bỏ sót tay bạn, nhất là lúc chạm mặt. Khi không nhận ra thân người bên cạnh, tay họ có thể bị tính cho bạn.
+  - Sách nằm phía người bên cạnh, lúc không thấy mặt và tay họ, có thể ra "Đọc sách".
+  - Mặt bạn đang khuất và người bên cạnh đã đi hoặc đổi chỗ: nghiêng về phía chỗ cũ của họ có thể ra "Vắng mặt" đến khi thấy lại mặt bạn.
+  - Bạn đã đi mà người bên cạnh khuất mặt và che ghế trống, hoặc có từ ba người: có thể ra "Chưa xác định" thay vì "Vắng mặt".
+  - Từ ba người trở lên, app có thể không thấy dáng của bạn vì chỉ nhận tối đa hai dáng.
 - **Hình 2D:** tay đi ngang mặt có thể giống chạm má, gõ phím có thể giống viết.
 - **Độ chính xác:** chưa được kiểm định trên tập video có gán nhãn. Phần trăm trên nhãn là độ mạnh của dấu hiệu, không phải xác suất đúng.
 - **Không phải thiết bị y tế hay an toàn.** Đừng dựa vào cảnh báo buồn ngủ khi lái xe.

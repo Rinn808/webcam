@@ -16,7 +16,7 @@ FocusCam chấm độ tập trung của **một** người: người dùng ngồ
 **Không làm**
 
 - Không nhận dạng khuôn mặt (face embedding). Chỉ dùng vị trí và kích thước.
-- Không gắn nhãn hành động, không chấm điểm, không lưu số đo của người khác.
+- Không gắn nhãn hành động, không chấm điểm, không lưu số đo của người khác (trừ trường hợp nêu ở mục Tệp ghi, Bước 4).
 - Không xác định ai đang nói bằng âm thanh.
 
 **Coi là hỏng**
@@ -126,7 +126,7 @@ Trong bản ghi một người, 7–28% số lần thấy tay không có cổ ta
 
 - **Test tự động** bằng bộ nhận diện giả chạy qua cả luồng phân tích, đủ bốn kịch bản: đi ngang, ngồi cạnh, người dùng rời ghế còn người kia ở lại, người kia cầm điện thoại và đồ ăn. Thêm test riêng cho từng mục trong yêu cầu. Viết test trước ở từng bước, bước 4 hoàn thiện phần còn thiếu.
 - **Bản ghi thật**: thêm nhãn phím `7` "Vắng mặt" để ghi cảnh rời ghế (trong tệp, ghi `label` là `OTHER` kèm khóa `away: true` ở cấp dòng để bộ đọc cũ vẫn chạy), và thêm bốn kịch bản vào `docs/ghi-kich-ban.md`. Báo cáo đánh giá chấm cả lớp này.
-- **Tệp ghi** chỉ thêm **số người khác** ở cấp dòng, `version` vẫn là 2. Cảnh được ghi là cảnh đã lọc, nên không có mặt, tay hay dáng của người khác trên đĩa. Đổi lại, phát lại không thử được luật gán tay mới; phần đó dựa vào test tự động.
+- **Tệp ghi** chỉ thêm **số người khác** ở cấp dòng, `version` vẫn là 2. Cảnh được ghi là cảnh đã lọc người khác. Nhưng trước khi app nhận ra có người thứ hai, tọa độ (không phải ảnh) tay, dáng hoặc hộp người của họ có thể nằm trong tệp. Nhật ký chỉ có số người khác và khoảng thời gian. Đổi lại, phát lại không thử được luật gán tay mới; phần đó dựa vào test tự động.
 - **FPS**: đo trước và sau bằng cùng một kịch bản, cho ba cảnh: một mình, có 2 người, và người dùng đi vắng còn người kia ở lại. Giảm quá 10% thì tăng `scan_every_n` trước, sau đó mới xem đến dáng và tay. Số thật cần người dùng mở bảng hiệu năng (phím `f`) trên máy mình.
 - README: cập nhật mục Giới hạn, Quyền riêng tư và bảng cấu hình.
 
