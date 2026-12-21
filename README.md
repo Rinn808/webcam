@@ -307,6 +307,8 @@ Whisper chạy ở tiến trình riêng nên không tranh GIL với vòng lặp 
 
 Camera giả chặn FPS ở 30 nên hãy so cột ms. Phần tăng nằm ở bước mặt: quét mọi mặt mỗi 10 khung và che mặt người khác, hai việc này chưa đo riêng. Khi bạn đi vắng, mỗi lần nhận dáng tốn 22,1 ms thay vì 11,9 ms, bù lại phần mặt nhẹ hơn. **Chưa đo được phần dáng và tay của người thứ hai**: với hình vẽ, MediaPipe không thấy bàn tay nào. Ở cảnh hai người, bản sau không thấy dáng nào còn bản trước vẫn giữ được một dáng, nên phần dáng của hai bản không so ngang được. Muốn biết số thật, bấm `f` khi có người ngồi cạnh rồi xem FPS và hai dòng `pose`, `hands`.
 
+Ba bộ nhận diện thêm cho phần này luôn được mở, cả khi bạn ngồi một mình, và tốn khoảng 145 MB bộ nhớ: đỉnh của phần phân tích tăng từ 457 lên 601 MB (M1 Pro, trung vị ba lần chạy 60 khung nhiễu).
+
 Tự đo: chạy ứng dụng khoảng một phút rồi bấm `q`. Bảng được lưu ở `reports/phien_N_hieu_nang.txt` trong [thư mục dữ liệu](#dữ-liệu-người-dùng).
 
 ## Phát triển
@@ -336,13 +338,13 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 
 - **Ánh sáng:** phòng tối hoặc ngược sáng làm mất mốc khuôn mặt và khiến webcam tự giảm FPS.
 - **Góc camera:** cần thấy đầu, hai vai và tay. Camera đặt lệch hoặc quá gần dễ làm sai nhãn đọc, viết, dùng điện thoại.
-- **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Nhận nhầm thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
+- **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Lúc mở app, bấm `c`, hoặc bấm `p` để chạy tiếp, app chọn mặt to và gần giữa khung nhất. Khung màu nằm ở người khác thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
   - Bạn đi rồi mà ai ngồi đúng chỗ bạn với cỡ mặt tương tự khoảng 3 giây, đi vụt qua ghế lúc bạn vừa rời, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
   - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá nửa bề rộng mặt thì có thể phải bấm `c`. Đổi sang ghế khác khi một mình mà ghế cũ còn vật cao tới chỗ đầu bạn thì app có thể không nhận ra bạn, cũng bấm `c`.
   - Bạn đang một mình và quay mặt đi: người đi ngang có thể bị nhận là bạn nếu app không thấy thân bạn, hoặc họ đi sát ngay sau lưng bạn. Nếu sau đó app báo "Chưa thấy bạn" dù bạn đã quay lại, bấm `c`.
   - Tay hai người gần chạm nhau có thể bị lẫn. Có người ngồi sát thì app có thể bỏ sót tay bạn, nhất là lúc chạm mặt. Khi không nhận ra thân người bên cạnh, tay họ có thể bị tính cho bạn.
   - Sách nằm phía người bên cạnh, lúc không thấy mặt và tay họ, có thể ra "Đọc sách".
-  - Mặt bạn đang khuất và người bên cạnh đã đi hoặc đổi chỗ: nghiêng về phía chỗ cũ của họ có thể ra "Vắng mặt" đến khi thấy lại mặt bạn.
+  - Mặt bạn đang khuất và người bên cạnh đã đi hoặc đổi chỗ: nghiêng về phía chỗ cũ của họ có thể ra "Vắng mặt" đến khi thấy lại mặt bạn. Quay lại mà mặt lệch quá một bề rộng mặt thì bấm `c`.
   - Bạn đã đi mà người bên cạnh khuất mặt và che ghế trống, hoặc có từ ba người: có thể ra "Chưa xác định" thay vì "Vắng mặt".
   - Từ ba người trở lên, app có thể không thấy dáng của bạn vì chỉ nhận tối đa hai dáng.
 - **Hình 2D:** app bỏ qua bàn tay xòe giơ trước ống kính, nhưng nắm tay hoặc tay nghiêng đi ngang mặt vẫn có thể giống chạm má; gõ phím có thể giống viết.

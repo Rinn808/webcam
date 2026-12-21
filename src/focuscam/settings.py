@@ -179,7 +179,7 @@ class PrimarySettings:
     filter: BoxFilterSettings
 
     def __post_init__(self) -> None:
-        _check_int("primary_person.max_faces", self.max_faces)
+        _check_int("primary_person.max_faces", self.max_faces, minimum=2)
         _check_int("primary_person.max_poses", self.max_poses)
         _check_int("primary_person.max_hands", self.max_hands)
         _positive("primary_person.hand_wrist_distance", self.hand_wrist_distance)

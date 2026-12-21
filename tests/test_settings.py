@@ -58,7 +58,7 @@ def test_invalid_parameters(tmp_path: Path, key: str, value: object) -> None:
 @pytest.mark.parametrize(
     ("key", "value"),
     [
-        ("max_faces", 0),
+        ("max_faces", 1),
         ("scan_every_n", 1.5),
         ("min_iou", 1.2),
         ("max_size_ratio", 1),

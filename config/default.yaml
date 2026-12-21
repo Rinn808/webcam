@@ -147,7 +147,7 @@ face:
   min_tracking_confidence: 0.5
 
 primary_person:
-  max_faces: 3            # Số mặt tối đa mỗi lần quét
+  max_faces: 3            # Số mặt tối đa mỗi lần quét, ít nhất 2 để thấy người khác
   scan_every_n: 10        # Quét mọi mặt mỗi N khung; giữa hai lần chỉ bám một mặt
   min_iou: 0.3            # Mặt khớp vị trí cũ khi IoU từ ngưỡng này
   max_shift: 1.0          # Hoặc tâm lệch không quá số lần bề rộng mặt cũ

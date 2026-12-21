@@ -138,7 +138,7 @@ Trong bản ghi một người, 7–28% số lần thấy tay không có cổ ta
 
 | Khóa trong `primary_person` | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `max_faces` | 3 | Số mặt tối đa khi quét, gồm cả người dùng |
+| `max_faces` | 3 | Số mặt tối đa khi quét, gồm cả người dùng; ít nhất 2 |
 | `scan_every_n` | 10 | Quét mỗi bao nhiêu khung |
 | `min_iou` | 0.3 | Chồng nhau từ mức này là cùng một người |
 | `max_shift` | 1.0 | Tâm được lệch tối đa, tính theo bề rộng mặt |

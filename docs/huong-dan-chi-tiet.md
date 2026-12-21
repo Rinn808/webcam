@@ -221,10 +221,10 @@ Tất cả ngưỡng hành vi, thời lượng, thứ tự ưu tiên và trọng
 Thực hiện trong chế độ chạy bình thường, không thêm `--check`.
 
 - [ ] Ngồi ở tư thế làm việc, chọn chỗ đủ sáng, giữ một khuôn mặt trong khung. Khi hiện **Nhìn thẳng vào màn hình**, mở mắt tự nhiên, thả lỏng miệng và nhìn vào giữa màn hình.
-- [ ] Sau 5 giây có dữ liệu hợp lệ, kiểm tra **Đã hiệu chuẩn** và bốn giá trị ở cột **Mốc**. Khoảng bị gián đoạn quá 1 giây được bỏ qua. Cúi hoặc ngửa quá 25°, hoặc quay quá 45°, thì bảng hiện **Chờ bạn nhìn thẳng** và tiến trình dừng lại. Mở `calibration.json` trong thư mục dữ liệu để kiểm tra `yaw`, `pitch`, `ear`, `mar`. Cột mốc của Roll và Gaze để trống có chủ ý.
+- [ ] Sau 5 giây có dữ liệu hợp lệ, kiểm tra **Đã hiệu chuẩn** và bốn giá trị ở cột **Mốc**. Khoảng bị gián đoạn quá 1 giây được bỏ qua; mất mặt từ 3 giây (`behavior.absent_s`) thì lấy mốc lại từ đầu, cả khi bạn ngồi một mình. Cúi hoặc ngửa quá 25°, hoặc quay quá 45°, thì bảng hiện **Chờ bạn nhìn thẳng** và tiến trình dừng lại. Mở `calibration.json` trong thư mục dữ liệu để kiểm tra `yaw`, `pitch`, `ear`, `mar`. Cột mốc của Roll và Gaze để trống có chủ ý.
 - [ ] Quay đầu trái/phải, cúi/ngẩng, rồi nghiêng đầu. Quan sát lần lượt Yaw, Pitch và Roll. Nhấn `l` để ẩn/hiện sáu mốc và ba trục ở mũi. Trục X màu đỏ, Y xanh lá, hướng ra trước mặt màu xanh dương. Trục hướng về camera có thể trông rất ngắn khi nhìn thẳng.
 - [ ] Chớp mắt chậm. EAR thường giảm trong lúc hai hệ số eyeBlink tăng. Há miệng rồi khép lại, kiểm tra MAR và jawOpen. Giữ đầu yên và liếc trái/phải để xem Gaze thay đổi.
-- [ ] Nhấn `c` và tạm rời khung hình. Thanh tiến trình phải dừng, các số hiện tại chuyển thành dấu gạch. Khi trở lại, nhìn thẳng đến khi có mốc mới. Tệp cũ được giữ nguyên đến lúc ghi thành công.
+- [ ] Nhấn `c`, đợi thanh tiến trình chạy rồi tạm rời khung hình. Thanh phải dừng, rời từ 3 giây thì về 0, các số hiện tại chuyển thành dấu gạch. Khi trở lại, nhìn thẳng đến khi có mốc mới. Tệp cũ được giữ nguyên đến lúc ghi thành công.
 - [ ] Nhấn `p` để nhả camera, kiểm tra hình được xóa. Bật lại và kiểm tra thời gian nghỉ không bị tính vào hiệu chuẩn.
 - [ ] Theo dõi FPS khi mặt đang ở trong khung, mục tiêu tối thiểu 20 FPS. Nhấn `q` để thoát, kiểm tra chỉ báo camera tắt khi không có ứng dụng khác sử dụng.
 
