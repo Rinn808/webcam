@@ -16,6 +16,7 @@ from . import perf
 from .face_box import FaceBox
 from .focus import STRIP_HEIGHT, focus_strip
 from .metrics import SIDEBAR, draw_axes, draw_prompt, metrics_panel
+from .people import draw_others, people_text
 from .style import (
     BACKGROUND,
     GOLD,
@@ -226,6 +227,7 @@ class Overlay:
         region = canvas[y : y + height, x : x + width]
         cv2.resize(frame, (width, height), dst=region, interpolation=cv2.INTER_LINEAR)
         if analysis is not None:
+            draw_others(region, analysis.other_faces)  # Dưới khung của người dùng
             draw_axes(region, analysis, scale)
             side, strip = self._text_panels(analysis, events)
             _paste(canvas, side, canvas.shape[1] - side.shape[1], top)
@@ -235,6 +237,7 @@ class Overlay:
                 self._box.draw(region, analysis, scale)
             if strip is not None:
                 _paste(canvas, strip, 0, top + h)
+        banner = banner or (people_text(analysis) if analysis else None)
         if banner:
             _paste(canvas, _banner(banner, logical - 24), px(12), top + px(12))
         if caption:
