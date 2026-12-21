@@ -28,7 +28,7 @@ Cần một người nữa. **Xin phép họ trước.** Cách app phân biệt 
 - [ ] Người kia ngồi cạnh: có dòng **2 người trong khung · đang theo dõi bạn**, quanh mặt họ là viền xám mảnh, không có nhãn.
 - [ ] Người kia cầm điện thoại, ăn, uống: nhãn của bạn không đổi. Đến lượt bạn cầm điện thoại: vẫn hiện **Dùng điện thoại**.
 - [ ] Nói chuyện với họ: nhãn **Nói chuyện**, lý do **Đang nói chuyện với người bên cạnh**. Đây là suy đoán, app không biết bạn đang nói với ai.
-- [ ] Bạn rời ghế, người kia ở lại: sau khoảng 3–5 giây hiện **Vắng mặt** và dòng **Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C**. Ngồi lại chỗ cũ: nhãn trở lại, không phải lấy mốc mới.
+- [ ] Bạn rời ghế, người kia ở lại: sau khoảng 3–5 giây hiện **Vắng mặt** và dòng **Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C**. Ngồi lại chỗ cũ: nhãn trở lại ngay, hoặc sau khoảng 3 giây nếu lúc đi ra app vẫn thấy mặt bạn; không phải lấy mốc mới.
 - [ ] Bấm `f`, ghi FPS và hai dòng `pose`, `hands` lúc một mình rồi lúc có hai người. [README](../README.md#số-đo) chưa có số này với người thật.
 - [ ] Bấm `q`: báo cáo có dòng **Có người khác bên cạnh** kèm hai điểm trung bình.
 

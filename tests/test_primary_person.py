@@ -285,6 +285,64 @@ def test_flag_stays_while_yolo_sees_two(tracker: PrimaryTracker) -> None:
     assert not tracker.accompanied
 
 
+def stay(
+    tracker: PrimaryTracker, me: Box, start: float, end: float
+) -> list[int | None]:
+    """Quét mỗi 0,3 giây khi mặt `me` ở yên và BIG ngồi cạnh."""
+    count = round((end - start) / 0.3)
+    return [tracker.scan([BIG, me], start + 0.3 * i) for i in range(count + 1)]
+
+
+def moved(box: Box, dx: float) -> Box:
+    """Dời ngang."""
+    return box[0] + dx, box[1], box[2] + dx, box[3]
+
+
+def test_seat_follows_a_slow_drift(tracker: PrimaryTracker) -> None:
+    """Nhích dần 1,5 bề rộng mặt: ghế là chỗ mới, chỗ đầu tiên thì không."""
+    seated(tracker)
+    for i in range(16):
+        stay(tracker, moved(ME, -0.02 * i), i, i + 0.9)
+    end = moved(ME, -0.3)
+    for i, dx in enumerate((-0.12, 0.05, 0.2, 0.35)):  # Đi ra, luôn thấy mặt
+        assert tracker.scan([BIG, moved(ME, dx)], 16 + 0.3 * i) == 1
+    # Lúc đi ra ghế bị kéo theo tối đa nửa bề rộng mặt, nên thử xa hơn thế
+    assert tracker.scan([BIG, moved(ME, 0.1)], 17.2) is None
+    assert tracker.scan([BIG], 17.5) is None
+    assert tracker.scan([BIG, end], 17.8) == 1
+
+
+def test_seat_is_forgotten_on_restart(tracker: PrimaryTracker) -> None:
+    seated(tracker)
+    stay(tracker, ME, 0.1, 4)
+    tracker.restart()
+    assert tracker.scan([FAR], 5) == 0
+    assert stay(tracker, ME, 5.3, 12) == [None] * 23
+
+
+def test_a_missed_scan_restarts_the_wait(tracker: PrimaryTracker) -> None:
+    """Vắng lâu rồi: phải thấy ở ghế liền `absent_s`, hụt một lượt là đếm lại."""
+    seated(tracker)
+    stay(tracker, ME, 0.1, 4)
+    stay(tracker, moved(ME, -0.18), 4.2, 4.2)
+    stay(tracker, FAR, 4.4, 5)
+    assert stay(tracker, ME, 20, 22.7) == [None] * 10
+    assert tracker.scan([BIG], 23) is None
+    assert stay(tracker, ME, 23.3, 26) == [None] * 10
+    assert tracker.scan([BIG, ME], 26.4) == 1
+
+
+def test_time_away_is_not_time_seated(tracker: PrimaryTracker) -> None:
+    """Đi ra mép 1 giây, vắng 10 giây, hiện lại ở mép một lượt: mép không là ghế."""
+    seated(tracker)
+    stay(tracker, ME, 0.1, 4)
+    stay(tracker, moved(ME, -0.18), 4.2, 4.2)
+    stay(tracker, FAR, 4.4, 5.3)
+    assert tracker.scan([BIG], 6) is None
+    assert tracker.scan([BIG, FAR], 15) == 1
+    assert tracker.scan([BIG, ME], 15.5) == 1
+
+
 def detector_for(
     config: Settings, world: World, tracker: PrimaryTracker | None = None
 ) -> tuple[PrimaryFaceDetector, FakeFace, FakeFace]:

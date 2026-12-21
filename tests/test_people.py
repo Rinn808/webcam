@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ME: Box = (0.40, 0.30, 0.60, 0.70)
 BIG: Box = (0.65, 0.10, 1.00, 0.80)
 FAR: Box = (0.05, 0.30, 0.25, 0.70)
+NEAR: Box = (0.75, 0.30, 0.95, 0.70)  # Cùng cỡ ME
 ME_SMALL: Box = (0.36, 0.31, 0.48, 0.59)
 VISITOR: Box = (0.04, 0.31, 0.16, 0.59)
 HUGE: Box = (0.588, 0.07, 0.918, 0.83)
@@ -169,6 +170,101 @@ def test_back_without_recalibration(desk: Desk) -> None:
     assert "ABSENT" not in labels(back[FPS:])
     assert labels(back)[-1] == "WORKING_SCREEN"
     assert desk.analysis.calibration.baseline is baseline
+
+
+def move(
+    desk: Desk, name: str, start: Box, end: Box, seconds: float
+) -> list[AnalysisResult]:
+    """Đi thẳng từ `start` tới `end`, luôn thấy mặt."""
+    seen, count = [], round(seconds * FPS)
+    for i in range(1, count + 1):
+        x1, y1, x2, y2 = (
+            a + (b - a) * i / count for a, b in zip(start, end, strict=True)
+        )
+        desk.world.enter(name, (x1, y1, x2, y2))
+        seen += desk.run(1 / FPS)
+    return seen
+
+
+def back_in_seat_by(desk: Desk, config: Settings) -> int:
+    """Số khung tối đa để nhận lại ở ghế: `absent_s` và một lượt quét."""
+    scan = config.primary_person.scan_every_n
+    return round(desk.tracker.absent_s * FPS) + scan
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_back_in_seat_after_walking_out(
+    desk: Desk, config: Settings, hidden: bool
+) -> None:
+    """Đi ra mép mà vẫn thấy mặt, lần sau thấy lại thì đã ngồi ở ghế."""
+    desk.world.enter("near", NEAR)
+    if hidden:  # Người phía sau chỉ thấy thân
+        desk.world.leave("near")
+        desk.world.bodies["near"] = (0.80, 0.35, 0.84, 0.43)
+    desk.run(2)
+    move(desk, "me", ME, FAR, 1)
+    desk.world.leave("me")
+    assert labels(desk.run(10))[-1] == "ABSENT"
+    desk.world.enter("me", ME)
+    back = desk.run(8)
+    first = next(i for i, r in enumerate(back) if r.face_present)
+    assert first <= back_in_seat_by(desk, config)
+    assert all(r.face_present and r.others == 1 for r in back[first:])
+    assert desk.tracker.anchor == pytest.approx(ME)
+    assert set(labels(back[first + FPS :])) == {"WORKING_SCREEN"}
+
+
+def test_bending_down_and_up(desk: Desk, config: Settings) -> None:
+    """Cúi xuống 1,2 lần chiều cao mặt rồi ngồi dậy, mặt khuất dưới 3 giây."""
+    desk.world.enter("near", NEAR)
+    desk.run(2)
+    x1, y1, x2, y2 = ME
+    low = (x1, y1 + 0.48, x2, y2 + 0.48)
+    seen = move(desk, "me", ME, low, 0.5)
+    del desk.world.people["me"]
+    seen += desk.run(1.5)
+    desk.world.enter("me", ME)
+    back = desk.run(5)
+    first = next(i for i, r in enumerate(back) if r.face_present)
+    assert first <= config.primary_person.scan_every_n
+    assert all(r.face_present for r in back[first:])
+    assert "ABSENT" not in labels(seen + back)
+
+
+@pytest.mark.parametrize("wait", [0, 1, 5])
+def test_neighbour_crosses_the_empty_seat(
+    small_desk: Desk, config: Settings, wait: float
+) -> None:
+    """Tôi đứng dậy đi, người cạnh cùng cỡ mặt đi ngang ghế trống trong 2 giây."""
+    desk = small_desk
+    x1, y1, x2, y2 = ME_SMALL
+    near = (x1 + 0.36, y1, x2 + 0.36, y2)
+    desk.world.enter("near", near)
+    desk.run(2)
+    stood = (x1, 0.0, x2, y2 - y1)  # Cao hơn ghế 1,1 lần chiều cao mặt
+    move(desk, "me", ME_SMALL, stood, 1)
+    desk.run(0.5)
+    desk.world.leave("me")
+    desk.run(wait)
+    crossing = move(desk, "near", near, VISITOR, 2) + desk.run(5)
+    assert not any(r.face_present for r in crossing)
+    desk.world.enter("me", ME_SMALL)
+    back = desk.run(8)
+    assert back[back_in_seat_by(desk, config)].face_present
+    assert desk.tracker.anchor == pytest.approx(ME_SMALL)
+
+
+def test_walking_out_and_back_in_view(desk: Desk) -> None:
+    """Quay lại mà thấy mặt suốt đường về thì bám ngay như trước."""
+    desk.world.enter("near", NEAR)
+    desk.run(2)
+    move(desk, "me", ME, FAR, 1)
+    desk.world.leave("me")
+    desk.run(10)
+    back = move(desk, "me", FAR, ME, 1) + desk.run(3)
+    assert all(r.face_present for r in back[FPS // 2 :])
+    assert desk.tracker.anchor == pytest.approx(ME)
+    assert back[-1].others == 1
 
 
 def test_turned_away_is_not_absent(desk: Desk) -> None:

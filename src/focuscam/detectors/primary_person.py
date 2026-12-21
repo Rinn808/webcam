@@ -35,6 +35,7 @@ MASK = 127  # Xám giữa, không giống da hay nền nên bộ bám không th�
 CONTAINED = 0.8  # Hộp person nằm trong hộp người dùng quá tỉ lệ này là hộp trùng
 COVERS = 0.95  # Hộp trùm hộp người dùng từ tỉ lệ này là cùng người; hàng xóm 81–83%
 HALF_DIAGONAL = hypot(0.5, 0.5)  # Từ giữa khung tới góc, tọa độ chuẩn hóa
+STILL = 0.5  # Mặt lệch không quá số lần cỡ mặt này là vẫn ngồi một chỗ
 
 
 class PrimaryTracker:
@@ -48,6 +49,10 @@ class PrimaryTracker:
     def restart(self) -> None:
         """Quên người đang theo dõi, dùng khi người dùng ngồi lại và chọn lại."""
         self.anchor: Box | None = None  # Vị trí người dùng, đã qua One Euro
+        self._seat: Box | None = None  # Chỗ cuối cùng mặt ở yên đủ absent_s
+        self._spot: Box | None = None  # Chỗ đang ở, thành ghế nếu ở đủ lâu
+        self._spot_at = 0.0
+        self._back_at: float | None = None  # Từ lúc này lượt quét nào cũng có mặt ở ghế
         self.present = False  # Khung này thấy mặt người dùng
         self.accompanied = False  # Cờ "đang có người khác"
         self.other_faces: tuple[Box, ...] = ()  # Từ lần quét gần nhất
@@ -96,19 +101,21 @@ class PrimaryTracker:
         if not forced:
             self._asked = False
         self.present = False
-        self.other_faces = tuple(faces)
+        before, self.other_faces = self.other_faces, tuple(faces)
         if faces:
             self._alive_at = now
         if len(faces) >= 2:
             self.accompanied = True
-        index = self._best(faces)
+        index = self._best(faces, self.anchor)
         if index is not None:
-            self._unlinked = []
+            self._unlinked, self._back_at = [], None
             self._update(faces[index], now)
         else:
             index = self._pick(faces) if self.anchor is None else self._adopt(faces)
+            if index is None:
+                index = self._back_in_seat(faces, before, now)
             if index is not None:
-                self._unlinked = []
+                self._unlinked, self._back_at = [], None
                 self._filters = ()
                 self._forget_body()  # Thân ở chỗ cũ không còn nói lên điều gì
                 self._update(faces[index], now)
@@ -122,7 +129,7 @@ class PrimaryTracker:
         self.present = False
         if face is not None:
             self._alive_at = now
-        if face is not None and self._score(face) is not None:
+        if face is not None and self._score(face, self.anchor) is not None:
             self._update(face, now)
             self._settle()
             return True
@@ -248,9 +255,8 @@ class PrimaryTracker:
         """Số giây từ lần cuối thấy mặt người dùng; 0 khi chưa chọn ai."""
         return 0.0 if self.anchor is None else now - self._seen_at
 
-    def _score(self, face: Box) -> tuple[float, float] | None:
-        """(IoU, -độ lệch) nếu mặt khớp vị trí cũ, ngược lại None."""
-        old = self.anchor
+    def _score(self, face: Box, old: Box | None) -> tuple[float, float] | None:
+        """(IoU, -độ lệch) nếu mặt khớp chỗ `old`, ngược lại None."""
         if old is None:
             return None
         old_w, old_h = old[2] - old[0], old[3] - old[1]
@@ -262,8 +268,8 @@ class PrimaryTracker:
             return None
         return shared, -shift
 
-    def _best(self, faces: Sequence[Box]) -> int | None:
-        scores = {i: s for i, f in enumerate(faces) if (s := self._score(f))}
+    def _best(self, faces: Sequence[Box], old: Box | None) -> int | None:
+        scores = {i: s for i, f in enumerate(faces) if (s := self._score(f, old))}
         return max(scores, key=lambda i: scores[i], default=None)
 
     @staticmethod
@@ -295,6 +301,24 @@ class PrimaryTracker:
         self.accompanied = len(self._unlinked) >= 2
         return None
 
+    def _back_in_seat(
+        self, faces: Sequence[Box], before: Sequence[Box], now: float
+    ) -> int | None:
+        """Mặt ở ghế khi có người khác: nhận ngay nếu vừa khuất, không thì sau absent_s.
+
+        Mặt đã là của người khác ở lượt quét trước, `before`, cũng phải chờ.
+        """
+        index = self._best(faces, self._seat) if self.accompanied else None
+        if index is None:
+            self._back_at = None
+            return None
+        if self._back_at is None:
+            self._back_at = now
+        if now - self._back_at >= self.absent_s:
+            return index
+        stranger = any(self._score(faces[index], f) for f in before)
+        return None if stranger or self.lost_for(now) >= self.absent_s else index
+
     def _body_in_seat(self, face: Box) -> bool:
         """Thân đã nhớ của người dùng vẫn ở ghế, và không phải thân của mặt này."""
         near = self.anchor
@@ -315,6 +339,13 @@ class PrimaryTracker:
             f.update(v, now) for f, v in zip(self._filters, (x, y, w, h), strict=True)
         )
         self.anchor = fx - fw / 2, fy - fh / 2, fx + fw / 2, fy + fh / 2
+        # Mất mặt quá lâu thì đếm lại, kẻo quãng vắng cũng tính là ngồi yên
+        gone = self.lost_for(now) >= self.absent_s
+        moved = self._spot and offset(center(self.anchor), self._spot) > STILL
+        if self._spot is None or moved or gone:
+            self._spot, self._spot_at = self.anchor, now
+        elif now - self._spot_at >= self.absent_s:
+            self._seat = self.anchor
         self.present, self._seen_at = True, now
 
     def _settle(self) -> None:

@@ -71,6 +71,8 @@ Hai phần tách rời:
 
 **Khớp** nghĩa là: cỡ mặt không lệch quá `max_size_ratio` lần, và IoU với vị trí trước ≥ `min_iou` hoặc tâm cách không quá `max_shift` lần bề rộng mặt. Nhiều mặt cùng khớp thì lấy IoU cao nhất, bằng nhau thì lấy tâm gần nhất. "Vị trí trước" là khung mặt đã qua One Euro Filter, dùng lại `OneEuroFilter` có sẵn. Không có luật nào xét mặt to nhất sau khi đã chọn xong.
 
+**Ghế** là chỗ cuối cùng mà mặt người dùng lệch không quá nửa cỡ mặt trong `behavior.absent_s`; nhích dần thì ghế nhích theo. Cần nhớ riêng vì "vị trí trước" đi theo mặt khi người dùng đi ra hay cúi xuống. Vắng từ `absent_s` trở lên thì đếm lại từ đầu, để quãng vắng không tính là ngồi yên. Bấm `c` hoặc `p` thì quên ghế. Chỉ bộ quét xét ghế, khi cờ "đang có người khác" bật và không mặt nào khớp vị trí trước, bằng đúng luật khớp ở trên.
+
 Ví dụ IoU: khung 200×250 px dịch sang phải 20 px. Phần chung 180×250 = 45.000, phần phủ 55.000, IoU ≈ 0,82 nên là cùng một người. Người ngồi cạnh không chồng lên nên IoU = 0. Trong hai bản ghi thật, IoU giữa hai khung liền nhau thấp nhất là 0,68.
 
 **Chọn người chính** ở lần quét đầu khi mở app, khi bấm `c`, và khi bấm `p` để chạy tiếp, vì cả ba lúc đều có người dùng ngồi trước máy. Chọn mặt có diện tích × (1 − khoảng cách tới giữa khung / nửa đường chéo) lớn nhất. Đang lấy mốc mà mất người chính quá `behavior.absent_s` thì chọn lại và lấy mốc lại từ đầu.
@@ -86,8 +88,10 @@ Ví dụ IoU: khung 200×250 px dịch sang phải 20 px. Phần chung 180×250 
 | --- | --- | --- |
 | Có mặt khớp với vị trí cũ | bất kỳ | Bám tiếp, giữ mốc hiệu chuẩn |
 | Đúng một mặt nhưng không khớp vị trí cũ | tắt | Đó là người dùng, bám ngay như hiện nay. Gồm cả lúc quay đi rồi quay lại lệch chỗ, và lúc khung đã trống rồi có một người vào |
-| Chỉ có mặt không khớp | bật | Không bám. Quá `absent_s` thì ABSENT và hiện "Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C" |
-| Hai người cùng vào khi khung đang trống | bật | Chỉ nhận mặt khớp vị trí cũ |
+| Mặt khớp với ghế, vừa mất mặt dưới `absent_s` | bật | Đó là người dùng (cúi xuống, với tay), bám ngay. Trừ khi mặt đó khớp một mặt khác ở lượt quét trước: xét như dòng dưới |
+| Mặt khớp với ghế, đã mất mặt lâu hơn | bật | Bám sau khi mọi lượt quét trong `absent_s` đều thấy mặt ở ghế, để không nhận nhầm người đi ngang |
+| Chỉ có mặt không khớp cả vị trí cũ lẫn ghế | bật | Không bám. Quá `absent_s` thì ABSENT và hiện "Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C" |
+| Hai người cùng vào khi khung đang trống | bật | Chỉ nhận mặt khớp vị trí cũ hoặc ghế |
 | Mất mặt, thân còn ở chỗ cũ | bất kỳ | Như hiện nay: chưa rõ, hoặc ngủ nếu gục. Không báo vắng |
 
 **Người dùng còn ở đó hay không khi mất mặt.** Cờ tắt thì giữ luật cũ: còn dáng, tay hoặc `person` là còn người. Cờ bật thì chỉ tính dáng và hộp `person` nằm ở chỗ cũ của người dùng, không tính hộp `person` chứa mặt người khác. Dáng không ở chỗ người dùng thì bị bỏ. App cũng nhớ chỗ của từng người khác: thân gần chỗ đó nhất là của họ nếu nó gần chỗ đó hơn chỗ của người dùng, và mỗi chỗ chỉ nhận một thân.
@@ -148,8 +152,8 @@ Số giây trước khi báo vắng dùng lại `behavior.absent_s`.
 
 ## Giới hạn đã biết, sẽ ghi vào README
 
-- Ai ngồi đúng chỗ người dùng với cỡ mặt tương tự, hoặc ngồi vào khi khung đang trống, sẽ bị tính là người dùng. Đây là hệ quả của việc không nhận dạng khuôn mặt, người dùng đã chọn như vậy.
-- Ở nơi luôn có người phía sau, khung không bao giờ trống. Quay lại mà ngồi lệch quá một bề rộng mặt thì phải bấm `c`. Áo khoác trên ghế bị nhận là người cũng vậy.
+- Người dùng đi rồi mà ai ngồi đúng chỗ đó với cỡ mặt tương tự khoảng 3 giây, đi vụt qua ghế lúc người dùng vừa rời, hoặc ngồi vào khi khung đang trống, sẽ bị tính là người dùng. Đây là hệ quả của việc không nhận dạng khuôn mặt, người dùng đã chọn như vậy.
+- Ở nơi luôn có người phía sau, khung không bao giờ trống. Quay lại mà ngồi lệch quá nửa bề rộng mặt thì có thể phải bấm `c`, vì ghế bị kéo theo tối đa chừng đó lúc đi ra. Áo khoác trên ghế bị nhận là người cũng vậy.
 - YOLO chạy mỗi 0,5 giây. Người khác vào thế chỗ ngay lúc người dùng vừa quay đi có thể bị nhận nhầm.
 - Khi có người bên cạnh, tay người dùng có thể bị bỏ qua lúc dáng không thấy cổ tay và hai người ngồi chồng lên nhau trong hình.
 - Từ ba người trở lên, dáng của người dùng có thể không nằm trong hai dáng được nhận.

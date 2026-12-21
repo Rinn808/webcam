@@ -337,8 +337,8 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 - **Ánh sáng:** phòng tối hoặc ngược sáng làm mất mốc khuôn mặt và khiến webcam tự giảm FPS.
 - **Góc camera:** cần thấy đầu, hai vai và tay. Camera đặt lệch hoặc quá gần dễ làm sai nhãn đọc, viết, dùng điện thoại.
 - **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Nhận nhầm thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
-  - Ai ngồi đúng chỗ bạn với cỡ mặt tương tự, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
-  - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá một bề rộng mặt thì phải bấm `c`. Đổi sang ghế khác khi một mình mà ghế cũ còn vật cao tới chỗ đầu bạn thì app có thể không nhận ra bạn, cũng bấm `c`.
+  - Bạn đi rồi mà ai ngồi đúng chỗ bạn với cỡ mặt tương tự khoảng 3 giây, đi vụt qua ghế lúc bạn vừa rời, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
+  - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá nửa bề rộng mặt thì có thể phải bấm `c`. Đổi sang ghế khác khi một mình mà ghế cũ còn vật cao tới chỗ đầu bạn thì app có thể không nhận ra bạn, cũng bấm `c`.
   - Bạn đang một mình và quay mặt đi: người đi ngang có thể bị nhận là bạn nếu app không thấy thân bạn, hoặc họ đi sát ngay sau lưng bạn. Nếu sau đó app báo "Chưa thấy bạn" dù bạn đã quay lại, bấm `c`.
   - Tay hai người gần chạm nhau có thể bị lẫn. Có người ngồi sát thì app có thể bỏ sót tay bạn, nhất là lúc chạm mặt. Khi không nhận ra thân người bên cạnh, tay họ có thể bị tính cho bạn.
   - Sách nằm phía người bên cạnh, lúc không thấy mặt và tay họ, có thể ra "Đọc sách".
