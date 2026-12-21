@@ -297,10 +297,13 @@ class PrimaryTracker:
 
     def _body_in_seat(self, face: Box) -> bool:
         """Thân đã nhớ của người dùng vẫn ở ghế, và không phải thân của mặt này."""
-        if self.anchor is None or self._person is None:
+        near = self.anchor
+        if near is None or self._person is None:
             return False
-        args = self.anchor, self._person, (face,), self._cfg.min_iou
-        return own_person(self._persons, *args) is not None
+        # Thân quay đi vẫn che chỗ của đầu; áo khoác trên ghế thì không
+        tall = [b for b in self._persons if holds(b, near)]
+        args = near, self._person, (face,), self._cfg.min_iou
+        return own_person(tall, *args) is not None
 
     def _update(self, face: Box, now: float) -> None:
         x, y = center(face)

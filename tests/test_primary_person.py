@@ -1,5 +1,6 @@
 """Bộ theo dõi người chính: chọn, bám, và cờ "đang có người khác"."""
 
+from dataclasses import replace
 from math import isclose
 from unittest.mock import Mock
 
@@ -247,13 +248,16 @@ def test_body_in_the_seat_blocks_a_strange_face(tracker: PrimaryTracker) -> None
     seat = people(body_box(ME), at=0.0)
     tracker.observe(seat, 0.0)
     tracker.own(seat)
-    for t in (0.3, 0.6, 0.9):
+    against = replace(seat, poses=(pose((0.5, 0.5)),))
+    tracker.observe(against, 0.2)
+    assert tracker.scan([FAR], 0.2) is None  # Dáng phản đối, lượt đầu
+    for t in (0.3, 0.6, 0.9):  # Không còn dáng, chỉ hộp person chặn
         tracker.observe(seat, t)
         assert tracker.scan([FAR], t) is None
     assert not tracker.accompanied and tracker.anchor == pytest.approx(ME)
-    tracker.observe(Sighting(poses=(pose((0.5, 0.5)),), objects=seat.objects), 1.0)
+    tracker.observe(replace(seat, poses=(pose((0.5, 0.51)),)), 1.0)
     assert tracker.scan([FAR], 1.0) is None
-    assert not tracker.accompanied  # Mới là lượt đầu có dáng phản đối
+    assert not tracker.accompanied  # Hai lượt có dáng phản đối không liền nhau
     # Lượt YOLO mới chỉ thấy người ở FAR: tôi đã đổi ghế
     tracker.observe(people(body_box(FAR), at=1.2), 1.2)
     assert tracker.scan([FAR], 1.2) == 0

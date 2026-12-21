@@ -305,7 +305,7 @@ Whisper chạy ở tiến trình riêng nên không tranh GIL với vòng lặp 
 | Hai người | 30,0 → 29,8 | 15,7 → 17,6 | 24,8 → 26,7 |
 | Bạn đi vắng, người kia ở lại | 30,0 → 30,0 | 16,1 → 14,5 | 24,7 → 26,7 |
 
-Camera giả chặn FPS ở 30 nên hãy so cột ms. Phần tăng chủ yếu do quét mọi mặt mỗi 10 khung. Khi bạn đi vắng, mỗi lần nhận dáng tốn 22,1 ms thay vì 11,9 ms, bù lại phần mặt nhẹ hơn. **Chưa đo được phần dáng và tay của người thứ hai**: với hình vẽ, MediaPipe không thấy bàn tay nào và không thấy dáng nào khi có hai người. Muốn biết số thật, bấm `f` khi có người ngồi cạnh rồi xem FPS và hai dòng `pose`, `hands`.
+Camera giả chặn FPS ở 30 nên hãy so cột ms. Phần tăng nằm ở bước mặt: quét mọi mặt mỗi 10 khung và che mặt người khác, hai việc này chưa đo riêng. Khi bạn đi vắng, mỗi lần nhận dáng tốn 22,1 ms thay vì 11,9 ms, bù lại phần mặt nhẹ hơn. **Chưa đo được phần dáng và tay của người thứ hai**: với hình vẽ, MediaPipe không thấy bàn tay nào. Ở cảnh hai người, bản sau không thấy dáng nào còn bản trước vẫn giữ được một dáng, nên phần dáng của hai bản không so ngang được. Muốn biết số thật, bấm `f` khi có người ngồi cạnh rồi xem FPS và hai dòng `pose`, `hands`.
 
 Tự đo: chạy ứng dụng khoảng một phút rồi bấm `q`. Bảng được lưu ở `reports/phien_N_hieu_nang.txt` trong [thư mục dữ liệu](#dữ-liệu-người-dùng).
 
@@ -324,7 +324,7 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 
 - Hình ảnh và âm thanh chỉ nằm trong bộ nhớ và không gửi qua mạng. Mạng chỉ dùng khi cài thư viện và tải model.
 - Trên đĩa có mốc hiệu chuẩn, nhật ký hành động, điểm và báo cáo trong [thư mục dữ liệu](#dữ-liệu-người-dùng). Bản ghi số đo chỉ có khi bạn bấm `r`.
-- **Người khác trong khung:** app chỉ dùng vị trí và cỡ mặt, không nhận dạng khuôn mặt. Nhật ký chỉ lưu có bao nhiêu người khác và trong khoảng thời gian nào. Bản ghi bằng phím `r` lọc họ ra và chỉ lưu số người. Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ, không phải ảnh, có thể nằm trong tệp. Khi app nhận nhầm ai đó là bạn (xem [Giới hạn](#giới-hạn)), số đo của họ được ghi như của bạn.
+- **Người khác trong khung:** app chỉ dùng vị trí và cỡ mặt, không nhận dạng khuôn mặt. Nhật ký chỉ lưu có bao nhiêu người khác và trong khoảng thời gian nào. Bản ghi bằng phím `r` lọc họ ra và chỉ lưu số người. Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ, không phải ảnh, có thể nằm trong tệp. Khi app nhầm người khác, hoặc tay, đồ vật của họ, là của bạn thì số đo đó được ghi như của bạn. Các trường hợp dễ nhầm nằm ở [Giới hạn](#giới-hạn).
 - Silero VAD chạy trên máy để biết có giọng người hay không, chỉ khi mic bật. Bản ghi bằng phím `r` giữ lại xác suất này, không giữ âm thanh.
 - Âm thanh nằm trong bộ đệm khoảng 15 giây, bị xóa khi tắt mic và không có tùy chọn lưu ra đĩa. Văn bản phụ đề chỉ vào SQLite khi tự bật `speech.save_transcripts`; nó có thể chứa lời của người khác trong phòng.
 - Mẫu môi trong `lips` là các con số, không có ảnh hay âm thanh.
@@ -338,7 +338,7 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 - **Góc camera:** cần thấy đầu, hai vai và tay. Camera đặt lệch hoặc quá gần dễ làm sai nhãn đọc, viết, dùng điện thoại.
 - **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Nhận nhầm thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
   - Ai ngồi đúng chỗ bạn với cỡ mặt tương tự, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
-  - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá một bề rộng mặt thì phải bấm `c`.
+  - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá một bề rộng mặt thì phải bấm `c`. Đổi sang ghế khác khi một mình mà ghế cũ còn vật cao tới chỗ đầu bạn thì app có thể không nhận ra bạn, cũng bấm `c`.
   - Bạn đang một mình và quay mặt đi: người đi ngang có thể bị nhận là bạn nếu app không thấy thân bạn, hoặc họ đi sát ngay sau lưng bạn. Nếu sau đó app báo "Chưa thấy bạn" dù bạn đã quay lại, bấm `c`.
   - Tay hai người gần chạm nhau có thể bị lẫn. Có người ngồi sát thì app có thể bỏ sót tay bạn, nhất là lúc chạm mặt. Khi không nhận ra thân người bên cạnh, tay họ có thể bị tính cho bạn.
   - Sách nằm phía người bên cạnh, lúc không thấy mặt và tay họ, có thể ra "Đọc sách".

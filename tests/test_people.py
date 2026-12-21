@@ -131,6 +131,21 @@ def test_changing_seats_alone(desk: Desk, config: Settings) -> None:
             assert not desk.tracker.accompanied
 
 
+@pytest.mark.parametrize("seconds", [0, 10])
+@pytest.mark.parametrize("seen", [True, False])
+def test_coat_on_the_old_seat(desk: Desk, seen: bool, seconds: float) -> None:
+    """Áo trên ghế cũ bị nhận là người, thấp hơn chỗ đầu tôi: vẫn nhận tôi ở ghế mới."""
+    desk.world.leave("me")
+    desk.world.objects = (ObjectBox("person", 0.9, (0.32, 0.65, 0.68, 1.0)),)
+    desk.run(seconds)
+    desk.world.enter("me", FAR)
+    if not seen:  # YOLO chỉ thấy áo, không thấy thân tôi
+        del desk.world.bodies["me"]
+        no_poses(desk)
+    last = desk.run(2)[-1]
+    assert last.face_present and desk.tracker.anchor == pytest.approx(FAR)
+
+
 def leave_stranger_behind(desk: Desk) -> list[str]:
     """BIG vào, người dùng rời ghế; nhãn của 30 giây sau đó."""
     desk.world.enter("big", BIG)

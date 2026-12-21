@@ -47,7 +47,7 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 | 13 | Bạn rời ghế, người kia ở lại | `0`, `7`, `0` | Bấm `7` ngay trước khi đứng dậy, đi ra 20–30 giây, ngồi lại rồi bấm `0` |
 | 14 | Người kia cầm điện thoại hoặc ăn | `0` | Bạn làm việc bình thường, người kia dùng điện thoại hoặc ăn trong khung hình |
 
-Kịch bản 11 đến 14 cần thêm một người. **Xin phép người đó trước khi ghi.** Tệp không lưu ảnh. App lọc người kia ra và chỉ lưu số người khác trong khung (ví dụ `1`). Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Hãy nói đúng điều này với người được quay.
+Kịch bản 11 đến 14 cần thêm một người. **Xin phép người đó trước khi ghi.** Tệp không lưu ảnh. App lọc người kia ra và chỉ lưu số người khác trong khung (ví dụ `1`). Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Khi app nhầm người khác, hoặc tay, đồ vật của họ, là của bạn thì số đo đó được ghi như của bạn. Hãy nói đúng điều này với người được quay.
 
 Kịch bản 1 đến 6 quyết định tỉ lệ nhầm Nói ↔ Ăn, nên ưu tiên ghi trước. Bấm nhầm nhãn thì xóa tệp đó rồi ghi lại.
 
