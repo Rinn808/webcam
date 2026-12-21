@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import cv2
 
-from ..activity.states import AttentionLevel
+from ..activity.states import Activity
 from ..analysis import AnalysisResult
 from ..detectors.base import Frame
 from ..detectors.observations import Box
@@ -17,7 +17,7 @@ def people_text(result: AnalysisResult) -> str | None:
     if result.others < 1 or result.baseline is None:
         return None
     activity = result.focus.activity if result.focus else None
-    if activity and activity.result.attention == AttentionLevel.ABSENT:
+    if activity and activity.result.activity == Activity.ABSENT:
         return "Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C"
     return f"{result.others + 1} người trong khung · đang theo dõi bạn"
 

@@ -41,6 +41,14 @@ def test_text_when_user_is_away(config: Settings, result: AnalysisResult) -> Non
     assert people_text(away) is None
 
 
+def test_text_when_face_is_turned_away(
+    config: Settings, result: AnalysisResult
+) -> None:
+    """UNKNOWN (quay mặt đi) cùng mức chú ý với ABSENT nhưng không phải vắng."""
+    unknown = with_activity(config, result, A.UNKNOWN)
+    assert people_text(replace(unknown, others=1)) == LINE
+
+
 def test_no_text_alone_or_before_baseline(result: AnalysisResult) -> None:
     assert people_text(result) is None
     assert people_text(replace(result, others=2, baseline=None)) is None
