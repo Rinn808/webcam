@@ -22,6 +22,7 @@ CLASSES = (
     T.DRINKING,
     T.HAND_ON_FACE,
     T.OTHER,
+    T.ABSENT,
 )
 # Đúng một nửa thì không tính là báo nhầm cho lớp đó.
 PARTLY = {

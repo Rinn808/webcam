@@ -42,7 +42,7 @@ def part(features, baseline, label, start, seconds, scene=None) -> list[Entry | 
 
 
 def test_keys_match_the_request() -> None:
-    assert [KEYS[k] for k in "0123456"] == [
+    assert [KEYS[k] for k in "01234567"] == [
         T.OTHER,
         T.TALKING,
         T.EATING,
@@ -50,8 +50,25 @@ def test_keys_match_the_request() -> None:
         T.DRINKING,
         T.HAND_ON_FACE,
         T.CHEWING_GUM,
+        T.ABSENT,
     ]
     assert HINT.startswith("0 Khác") and "6 Nhai kẹo" in HINT
+    assert HINT.endswith("7 Vắng mặt")
+
+
+def test_absent_is_scored_as_its_own_class(config) -> None:
+    """Giây thật vắng mặt: app báo ABSENT là đúng, báo Khác là bỏ sót."""
+    seconds = [
+        *[Second("a", T.ABSENT, A.ABSENT)] * 3,
+        Second("a", T.ABSENT, A.READING),
+        Second("b", T.OTHER, A.ABSENT),
+        *[Second("b", T.OTHER, A.READING)] * 4,
+    ]
+    assert recall(seconds, T.ABSENT) == 0.75
+    assert precision(seconds, T.ABSENT) == 0.75
+    assert precision(seconds, T.OTHER) == 0.8 and recall(seconds, T.OTHER) == 0.8
+    text = describe_evaluation(seconds, config, "Mốc")
+    assert "| Vắng mặt | 4 | 75% | 75% |" in text
 
 
 def test_judge_runs_the_current_rules(config, neutral, baseline, build_monitor) -> None:

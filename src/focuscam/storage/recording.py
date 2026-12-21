@@ -73,7 +73,11 @@ class Recorder:
             None if voice is None else round(voice, 3),
             result.others,
         )
-        self._line(asdict(entry))
+        data = asdict(entry)
+        if label is TrueLabel.ABSENT:
+            # Bộ đọc cũ chỉ biết nhãn 0 đến 6 và bỏ qua khóa lạ ở cấp dòng.
+            data.update(label=TrueLabel.OTHER, away=True)
+        self._line(data)
 
     def gap(self) -> None:
         """Đánh dấu lúc tạm dừng để khi phát lại không nối hai đoạn."""
@@ -107,6 +111,8 @@ def _entry(data: dict[str, Any] | None) -> Entry | None:
         return None
     features, scene, baseline = data["features"], data["scene"], data["baseline"]
     label, voice = data.get("label"), data.get("voice")
+    if data.get("away"):
+        label = TrueLabel.ABSENT
     return Entry(
         now=float(data["now"]),
         face_present=bool(data["face_present"]),

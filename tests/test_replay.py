@@ -89,6 +89,34 @@ def test_digit_keys_label_the_recording(clock, tmp_path, result) -> None:
     assert f"{RECORDING} Nhãn: Ăn." in banners
 
 
+def test_absent_label_is_written_as_other_with_away(clock, tmp_path, result) -> None:
+    """Bộ đọc cũ chỉ biết nhãn 0 đến 6, nên vắng mặt ghi là OTHER kèm away."""
+    recorder = Recorder(tmp_path, 0.0)
+    recorder.write(result, 1.0, TrueLabel.ABSENT)
+    recorder.write(result, 2.0, TrueLabel.OTHER)
+    recorder.write(result, 3.0, None)
+    recorder.close()
+    lines = [json.loads(x) for x in recorder.path.read_text().splitlines()[1:]]
+    assert (lines[0]["label"], lines[0]["away"]) == ("OTHER", True)
+    assert lines[1]["label"] == "OTHER" and "away" not in lines[1]
+    assert lines[2]["label"] is None and "away" not in lines[2]
+    assert [e.label for e in read_recording(recorder.path).entries] == [
+        TrueLabel.ABSENT,
+        TrueLabel.OTHER,
+        None,
+    ]
+
+
+def test_key_seven_labels_absent(clock, tmp_path, result) -> None:
+    app = _app(clock, ["r", "", "7", "", "q"], result, tmp_path / "rec")
+    app.recordings = tmp_path / "rec"
+    app.run()
+    (name,) = (tmp_path / "rec").glob("*.jsonl")
+    labels = [e.label for e in read_recording(name).entries]
+    assert labels[-1] is TrueLabel.ABSENT
+    assert '"away": true' in name.read_text()
+
+
 def test_version_one_is_still_readable(tmp_path, result) -> None:
     """Tệp ghi trước đây không có nhãn, hình dạng miệng và trục mặt."""
     recorder = Recorder(tmp_path, 0)

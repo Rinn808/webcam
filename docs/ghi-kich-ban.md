@@ -26,6 +26,7 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 | `5` | Chống cằm |
 | `6` | Nhai kẹo cao su |
 | `0` | Khác, làm việc |
+| `7` | Vắng mặt, lúc bạn rời ghế |
 
 ## Các kịch bản
 
@@ -41,6 +42,12 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 | 8 | Chống cằm | `5` | Tay đỡ cằm hoặc má, miệng yên, đổi tay một lần |
 | 9 | Làm việc bình thường | `0` | Gõ phím, đọc màn hình. Cần để biết app có báo nhầm khi không có gì |
 | 10 | Nhai kẹo cao su (nếu có) | `6` | Vừa nhai vừa nhìn màn hình |
+| 11 | Người khác đi ngang sau lưng | `0` | Làm việc bình thường, một người đi ngang qua khung hình |
+| 12 | Người khác ngồi cạnh | `0` | Làm việc bình thường, người kia ngồi yên trong khung hình |
+| 13 | Bạn rời ghế, người kia ở lại | `0`, `7`, `0` | Bấm `7` ngay trước khi đứng dậy, đi ra 20–30 giây, ngồi lại rồi bấm `0` |
+| 14 | Người kia cầm điện thoại hoặc ăn | `0` | Bạn làm việc bình thường, người kia dùng điện thoại hoặc ăn trong khung hình |
+
+Kịch bản 11 đến 14 cần thêm một người. **Xin phép người đó trước khi ghi.** Tệp không lưu ảnh, mặt, tay hay dáng của họ, chỉ lưu số người khác trong khung (ví dụ `1`).
 
 Kịch bản 1 đến 6 quyết định tỉ lệ nhầm Nói ↔ Ăn, nên ưu tiên ghi trước. Bấm nhầm nhãn thì xóa tệp đó rồi ghi lại.
 
@@ -58,6 +65,8 @@ Lệnh này chấm mọi tệp có nhãn và lưu `eval_<ngày>.md` vào `report
 - **Vừa ăn vừa nói**: app chưa có nhãn này nên recall đang là 0%. Báo Ăn hoặc Nói ở đoạn này không bị tính là báo nhầm.
 - **Có giọng**: phần thời gian nghe thấy giọng người trong từng tệp. Tệp nói nên cao, tệp ăn nên gần 0%; hiện `mic tắt` thì nên ghi lại tệp đó. Luật nhận diện hiện tại chưa dùng số này.
 - **Số đo miệng theo nhãn thật**: trung vị và khoảng 10%–90% của từng đặc trưng. Nhai thường đều và chậm (khoảng 1–2,5 nhịp mỗi giây), môi hay khép; nói thì nhịp rối, khẩu hình đổi nhiều. Hiện chỉ để xem số đo nào tách được hai nhãn, luật nhận diện chưa dùng.
+- **Vắng mặt** (kịch bản 13): app chờ một lúc rồi mới báo vắng, nên vài giây đầu sau khi bạn đi có thể tính là bỏ sót. Vì vậy hãy đi ra 20–30 giây. Xem cột **Đúng** của dòng Vắng mặt, và bảng nhầm lẫn để biết app báo gì khi bạn đã đi.
+- **Kịch bản 11 đến 14**: điểm chỉ cho biết app có nhận nhầm người kia thành bạn hay không. Người kia cầm điện thoại thì điểm không hiện lỗi, vì dùng điện thoại được tính vào **Khác**. Hãy xem cột **App báo nhiều nhất**: nếu hiện USING_PHONE hay EATING là app đã nhầm tay người kia với tay bạn.
 - **Nhai kẹo cao su**: chỉ theo dõi xem có bị báo thành Nói hay không.
 
 ## Chấm bằng luật cũ để lấy mốc
