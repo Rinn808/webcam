@@ -57,6 +57,7 @@ def test_config_remap(tmp_path: Path) -> None:
         ("activity", "colors", {}),
         ("activity", "entries", {}),
         ("activity", "sleep_s", -1),
+        ("activity", "slump_shoulder_y", 35),
     ],
 )
 def test_bad_activity_settings(

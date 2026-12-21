@@ -74,12 +74,13 @@ def contacts(scene: Scene, cfg: ActivitySettings, foods: set[str]) -> Contacts:
     points = [p for hand in scene.hands for p in hand.points]
     face, mouth = scene.face_box, scene.mouth
     cue = Contacts()
-    if face and mouth:
+    if face:
         close = [
             p for h in scene.hands if not _in_front(h, face, cfg) for p in h.points
         ]
         cue.touch = any(_near(p, face, cfg.face_touch_padding) for p in close)
-        cue.mouth = any(dist(p, mouth) <= cfg.mouth_distance for p in close)
+    if mouth:  # Xét mọi tay: tay cầm cốc, cầm thìa gần ống kính hơn mặt nên trông to
+        cue.mouth = any(dist(p, mouth) <= cfg.mouth_distance for p in points)
     for obj in scene.objects:
         held = any(_near(p, obj.box, cfg.object_hand_distance) for p in points)
         near = mouth is not None and _near(mouth, obj.box, cfg.mouth_distance)

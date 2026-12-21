@@ -88,7 +88,7 @@ Ví dụ IoU: khung 200×250 px dịch sang phải 20 px. Phần chung 180×250 
 | --- | --- | --- |
 | Có mặt khớp với vị trí cũ | bất kỳ | Bám tiếp, giữ mốc hiệu chuẩn |
 | Đúng một mặt nhưng không khớp vị trí cũ | tắt | Đó là người dùng, bám ngay như hiện nay. Gồm cả lúc quay đi rồi quay lại lệch chỗ, và lúc khung đã trống rồi có một người vào |
-| Mặt khớp với ghế, vừa mất mặt dưới `absent_s` | bật | Đó là người dùng (cúi xuống, với tay), bám ngay. Trừ khi mặt đó khớp một mặt khác ở lượt quét trước: xét như dòng dưới |
+| Mặt khớp với ghế, vừa mất mặt dưới `absent_s` | bật | Đó là người dùng (cúi xuống, với tay), bám ngay. Trừ khi lượt này không nhiều mặt hơn lượt quét trước, vì có thể là người khác vừa đi tới ghế: xét như dòng dưới |
 | Mặt khớp với ghế, đã mất mặt lâu hơn | bật | Bám sau khi mọi lượt quét trong `absent_s` đều thấy mặt ở ghế, để không nhận nhầm người đi ngang |
 | Chỉ có mặt không khớp cả vị trí cũ lẫn ghế | bật | Không bám. Quá `absent_s` thì ABSENT và hiện "Chưa thấy bạn · ngồi lại chỗ cũ hoặc bấm C" |
 | Hai người cùng vào khi khung đang trống | bật | Chỉ nhận mặt khớp vị trí cũ hoặc ghế |
@@ -152,7 +152,7 @@ Số giây trước khi báo vắng dùng lại `behavior.absent_s`.
 
 ## Giới hạn đã biết, sẽ ghi vào README
 
-- Người dùng đi rồi mà ai ngồi đúng chỗ đó với cỡ mặt tương tự khoảng 3 giây, đi vụt qua ghế lúc người dùng vừa rời, hoặc ngồi vào khi khung đang trống, sẽ bị tính là người dùng. Đây là hệ quả của việc không nhận dạng khuôn mặt, người dùng đã chọn như vậy.
+- Người dùng đi rồi mà ai ngồi đúng chỗ đó với cỡ mặt tương tự khoảng 3 giây, hoặc ngồi vào khi khung đang trống, sẽ bị tính là người dùng. Đây là hệ quả của việc không nhận dạng khuôn mặt, người dùng đã chọn như vậy.
 - Ở nơi luôn có người phía sau, khung không bao giờ trống. Quay lại mà ngồi lệch quá nửa bề rộng mặt thì có thể phải bấm `c`, vì ghế bị kéo theo tối đa chừng đó lúc đi ra. Áo khoác trên ghế bị nhận là người cũng vậy.
 - YOLO chạy mỗi 0,5 giây. Người khác vào thế chỗ ngay lúc người dùng vừa quay đi có thể bị nhận nhầm.
 - Khi có người bên cạnh, tay người dùng có thể bị bỏ qua lúc dáng không thấy cổ tay và hai người ngồi chồng lên nhau trong hình.

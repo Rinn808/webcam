@@ -113,7 +113,7 @@ class PrimaryTracker:
         else:
             index = self._pick(faces) if self.anchor is None else self._adopt(faces)
             if index is None:
-                index = self._back_in_seat(faces, before, now)
+                index = self._back_in_seat(faces, len(before), now)
             if index is not None:
                 self._unlinked, self._back_at = [], None
                 self._filters = ()
@@ -302,11 +302,12 @@ class PrimaryTracker:
         return None
 
     def _back_in_seat(
-        self, faces: Sequence[Box], before: Sequence[Box], now: float
+        self, faces: Sequence[Box], before: int, now: float
     ) -> int | None:
         """Mặt ở ghế khi có người khác: nhận ngay nếu vừa khuất, không thì sau absent_s.
 
-        Mặt đã là của người khác ở lượt quét trước, `before`, cũng phải chờ.
+        Không nhiều mặt hơn lượt quét trước (`before` mặt) thì có thể chỉ là người
+        khác vừa đi tới ghế, cũng phải chờ.
         """
         index = self._best(faces, self._seat) if self.accompanied else None
         if index is None:
@@ -316,7 +317,7 @@ class PrimaryTracker:
             self._back_at = now
         if now - self._back_at >= self.absent_s:
             return index
-        stranger = any(self._score(faces[index], f) for f in before)
+        stranger = len(faces) <= before
         return None if stranger or self.lost_for(now) >= self.absent_s else index
 
     def _body_in_seat(self, face: Box) -> bool:

@@ -23,7 +23,8 @@ def check_numbers(instance: Any, skip: set[str]) -> None:
         if field.type is int and type(value) is not int:
             raise ValueError(f"{key} phải là số nguyên")
         if (
-            "confidence" in key or key in ("min_visibility", "nms_iou", "low_hand_y")
+            "confidence" in key
+            or key in ("min_visibility", "nms_iou", "low_hand_y", "slump_shoulder_y")
         ) and value > 1:
             raise ValueError(f"{key} phải thuộc (0, 1]")
 

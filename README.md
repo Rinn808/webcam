@@ -339,7 +339,7 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
 - **Ánh sáng:** phòng tối hoặc ngược sáng làm mất mốc khuôn mặt và khiến webcam tự giảm FPS.
 - **Góc camera:** cần thấy đầu, hai vai và tay. Camera đặt lệch hoặc quá gần dễ làm sai nhãn đọc, viết, dùng điện thoại.
 - **Nhiều người:** app chỉ chấm bạn, và nhận ra bạn bằng vị trí và cỡ mặt chứ không nhận dạng khuôn mặt. Lúc mở app, bấm `c`, hoặc bấm `p` để chạy tiếp, app chọn mặt to và gần giữa khung nhất. Khung màu nằm ở người khác thì ngồi vào giữa khung rồi bấm `c`. Các trường hợp dễ sai:
-  - Bạn đi rồi mà ai ngồi đúng chỗ bạn với cỡ mặt tương tự khoảng 3 giây, đi vụt qua ghế lúc bạn vừa rời, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
+  - Bạn đi rồi mà ai ngồi đúng chỗ bạn với cỡ mặt tương tự khoảng 3 giây, hoặc ngồi vào khi khung đang trống, sẽ bị tính là bạn.
   - Nơi luôn có người phía sau, hoặc có vật bị nhận là người như áo khoác trên ghế: dòng "N người trong khung" và nhật ký người khác bật suốt. Quay lại mà ngồi lệch quá nửa bề rộng mặt thì có thể phải bấm `c`. Đổi sang ghế khác khi một mình mà ghế cũ còn vật cao tới chỗ đầu bạn thì app có thể không nhận ra bạn, cũng bấm `c`.
   - Bạn đang một mình và quay mặt đi: người đi ngang có thể bị nhận là bạn nếu app không thấy thân bạn, hoặc họ đi sát ngay sau lưng bạn. Nếu sau đó app báo "Chưa thấy bạn" dù bạn đã quay lại, bấm `c`.
   - Tay hai người gần chạm nhau có thể bị lẫn. Có người ngồi sát thì app có thể bỏ sót tay bạn, nhất là lúc chạm mặt. Khi không nhận ra thân người bên cạnh, tay họ có thể bị tính cho bạn.
@@ -347,7 +347,7 @@ Kiểm thử dùng dữ liệu giả, không bật webcam. Nếu thư mục có 
   - Mặt bạn đang khuất và người bên cạnh đã đi hoặc đổi chỗ: nghiêng về phía chỗ cũ của họ có thể ra "Vắng mặt" đến khi thấy lại mặt bạn. Quay lại mà mặt lệch quá một bề rộng mặt thì bấm `c`.
   - Bạn đã đi mà người bên cạnh khuất mặt và che ghế trống, hoặc có từ ba người: có thể ra "Chưa xác định" thay vì "Vắng mặt".
   - Từ ba người trở lên, app có thể không thấy dáng của bạn vì chỉ nhận tối đa hai dáng.
-- **Hình 2D:** app bỏ qua bàn tay xòe giơ trước ống kính, nhưng nắm tay hoặc tay nghiêng đi ngang mặt vẫn có thể giống chạm má; gõ phím có thể giống viết.
+- **Hình 2D:** app bỏ qua bàn tay xòe giơ trước ống kính, nên úp cả bàn tay lên mặt hoặc che miệng cũng có thể không tính là chạm mặt. Ngược lại, nắm tay hoặc tay nghiêng đi ngang mặt vẫn có thể giống chạm má. Gõ phím có thể giống viết.
 - **Độ chính xác:** chưa được kiểm định trên tập video có gán nhãn. Phần trăm trên nhãn là độ mạnh của dấu hiệu, không phải xác suất đúng.
 - **Không phải thiết bị y tế hay an toàn.** Đừng dựa vào cảnh báo buồn ngủ khi lái xe.
 - **Đọc môi:** chỉ nhận bộ từ cố định bạn đã ghi, không đọc câu tự do. Từ chỉ khác thanh điệu hoặc khác p/b/m (ba, má, bà) trông giống nhau. Quay đầu, râu, khẩu trang hoặc đổi góc camera làm giảm độ chính xác. Hiện mới thử với môi mô phỏng.

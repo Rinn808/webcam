@@ -157,6 +157,19 @@ def test_cup_hidden_by_the_hand(
     assert recognizer.predict(sip, late).activity == A.HAND_ON_FACE
 
 
+def test_drinking_hand_is_nearer_than_the_face(
+    recognizer: ActivityRecognizer, context: ActivityInput
+) -> None:
+    """Tay đưa cốc lên miệng gần ống kính hơn mặt nên trông to, vẫn là uống."""
+    cup = ObjectBox("cup", 0.6, (0.1, 0.7, 0.2, 0.9))
+    held = replace(context.scene, hands=(_hand(0.15, 0.8),), objects=(cup,))
+    big = replace(context.scene, hands=(_palm(0.95, 0.60, 0.50, 0.20),))
+    recognizer.predict(replace(context, scene=held), 0.0)
+    recognizer.predict(replace(context, scene=big), 1.0)
+    result = recognizer.predict(replace(context, scene=big), 2.0)
+    assert result.activity == A.DRINKING
+
+
 @pytest.mark.parametrize("name", ["cell phone", "cup", "bottle", "apple", "book"])
 def test_desk_objects_alone_do_not_trigger(
     recognizer: ActivityRecognizer, context: ActivityInput, name: str

@@ -231,11 +231,12 @@ def test_bending_down_and_up(desk: Desk, config: Settings) -> None:
     assert "ABSENT" not in labels(seen + back)
 
 
-@pytest.mark.parametrize("wait", [0, 1, 5])
+@pytest.mark.parametrize("seconds", [1, 2])
+@pytest.mark.parametrize("wait", [0, 0.4, 0.8, 1, 5])
 def test_neighbour_crosses_the_empty_seat(
-    small_desk: Desk, config: Settings, wait: float
+    small_desk: Desk, config: Settings, wait: float, seconds: float
 ) -> None:
-    """Tôi đứng dậy đi, người cạnh cùng cỡ mặt đi ngang ghế trống trong 2 giây."""
+    """Tôi đứng dậy đi, người cạnh cùng cỡ mặt đi ngang ghế trống."""
     desk = small_desk
     x1, y1, x2, y2 = ME_SMALL
     near = (x1 + 0.36, y1, x2 + 0.36, y2)
@@ -246,7 +247,7 @@ def test_neighbour_crosses_the_empty_seat(
     desk.run(0.5)
     desk.world.leave("me")
     desk.run(wait)
-    crossing = move(desk, "near", near, VISITOR, 2) + desk.run(5)
+    crossing = move(desk, "near", near, VISITOR, seconds) + desk.run(5)
     assert not any(r.face_present for r in crossing)
     desk.world.enter("me", ME_SMALL)
     back = desk.run(8)
