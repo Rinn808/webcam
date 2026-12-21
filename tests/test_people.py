@@ -342,6 +342,26 @@ def test_result_counts_others(desk: Desk) -> None:
     assert desk.run(3)[-1].others == 0
 
 
+def test_talking_beside_someone_gives_the_new_reason(
+    desk: Desk, config: Settings
+) -> None:
+    """Người ngồi cạnh có mặt thì lý do TALKING là câu mới ở kết quả cuối."""
+    desk.world.enter("big", BIG)
+    wide, shut = replace(desk.features, mar=0.3), desk.features
+    seen = []
+    for i in range(6 * FPS):  # Miệng đóng mở liên tục là đang nói
+        desk.features = wide if i % 4 < 2 else shut
+        seen += desk.run(1 / FPS)
+    talking = [
+        r.focus.activity.result
+        for r in seen
+        if r.focus.activity.result.activity.value == "TALKING"
+    ]
+    assert talking and {t.reasons[0] for t in talking} == {
+        config.activity.beside_reason
+    }
+
+
 def test_without_tracker_there_are_no_others(desk: Desk) -> None:
     desk.analysis.tracker = None
     desk.world.enter("big", BIG)

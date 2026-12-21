@@ -436,3 +436,17 @@ def test_others_is_the_largest_count_and_resets(tracker: PrimaryTracker) -> None
     seated(tracker)
     tracker.own(Sighting())
     assert tracker.others == 0
+
+
+def test_turned_away_own_pose_does_not_count(tracker: PrimaryTracker) -> None:
+    """Mất mặt, một vai khuất: dáng của người dùng không phải người khác."""
+    seated(tracker, BIG)
+    mine = Pose(None, ((0.4, 0.6), None), (None, None), (None, None))
+    theirs = Pose((0.82, 0.45), ((0.7, 0.6), (0.95, 0.6)), (None, None), (None, None))
+    neighbour: Box = (0.65, 0.2, 1.0, 1.0)
+    found = people(MY_BODY, neighbour, at=1.0)
+    sighting = Sighting(poses=(mine, theirs), objects=found.objects, objects_at=1.0)
+    tracker.observe(sighting, 1.0)
+    assert tracker.follow(None, 1.0) is False and not tracker.present
+    tracker.own(sighting)
+    assert tracker.accompanied and tracker.others == 1

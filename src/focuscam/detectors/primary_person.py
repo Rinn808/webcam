@@ -144,7 +144,9 @@ class PrimaryTracker:
         self._remember_others(theirs, boxes)
         # _count_people có cả người dùng, nên trừ hộp của họ nếu tìm thấy
         bodies = self._count_people(boxes) - (self._user_box(boxes) is not None)
-        self.others = max(1, len(self.other_faces), len(theirs), bodies)
+        # Mất mặt mà không chọn được dáng, hộp person vẫn nhận đúng: một dáng là của tôi
+        unpicked = pose is None and person is not None and not self.present
+        self.others = max(1, len(self.other_faces), len(theirs) - unpicked, bodies)
         hands = own_hands(
             sighting.hands,
             pose,
