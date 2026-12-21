@@ -110,9 +110,8 @@ class ActivityJournal:
         self._next_sample: float | None = None
         self._alert_rows: dict[AlertRecord, int] = {}
         self.closed = False
-        self._last: tuple[float, int, float, bool] | None = (
-            None  # ts, others, điểm, có mặt
-        )
+        # Lần cập nhật trước: ts, others, điểm, người dùng có mặt
+        self._last: tuple[float, int, float, bool] | None = None
         self._stretch: tuple[int, float, float] | None = None  # others, start, end
         self._company_s = 0.0
         self._present_s = [0.0, 0.0]  # Chỉ lúc có mặt: [một mình, có người]

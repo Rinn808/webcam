@@ -218,26 +218,52 @@ def test_app_records_and_reports(config: Settings, clock, tmp_path, caplog) -> N
     assert shown[0].activity == A.READING
 
 
-def crowd(journal, config, clock, others: int, score: float, seconds: int) -> None:
-    """Mỗi giây một khung với số người khác và điểm cho trước."""
+def crowd(
+    journal, config, clock, others: int, score: float, seconds: int, fps: int = 1
+) -> None:
+    """Khung đều nhịp với số người khác và điểm cho trước."""
     result = config.activity.result(A.WORKING_SCREEN, 0.8)
-    for _ in range(seconds):
+    for _ in range(seconds * fps):
         journal.update(result, score, clock.now(), others)
-        clock.advance(1)
+        clock.advance(1 / fps)
 
 
 def test_company_time_and_context_rows(journal, config, clock) -> None:
     """Mỗi đoạn cùng số người một dòng; điểm tính theo thời gian của từng vế."""
-    crowd(journal, config, clock, 0, 80, 10)
-    crowd(journal, config, clock, 1, 60, 20)
-    crowd(journal, config, clock, 2, 60, 5)
+    crowd(journal, config, clock, 0, 80, 10, fps=30)
+    crowd(journal, config, clock, 1, 60, 20, fps=30)
+    crowd(journal, config, clock, 2, 60, 5, fps=30)
     journal.close(clock.now())
     rows_ = rows(journal, "context_events")
     assert [(r[1], r[4]) for r in rows_] == [(OTHER_PERSON, 1), (OTHER_PERSON, 2)]
-    assert [r[3] - r[2] for r in rows_] == [pytest.approx(20), pytest.approx(4)]
+    assert [r[3] - r[2] for r in rows_] == [
+        pytest.approx(20, abs=0.1),
+        pytest.approx(5, abs=0.1),
+    ]
     company = journal.company  # Còn đọc được sau khi đóng
-    assert company.seconds == pytest.approx(24, abs=0.1)
+    assert company.seconds == pytest.approx(25, abs=0.1)
     assert company.score_with == pytest.approx(60) and company.score_alone == 80
+
+
+def test_score_is_weighted_by_time(journal, config, clock) -> None:
+    """Điểm 80 giữ 1 giây rồi 40 giữ 3 giây là 50; trung bình theo khung ra 53."""
+    result = config.activity.result(A.WORKING_SCREEN, 0.8)
+    for score, gap in ((80, 1), (40, 3), (40, 0)):
+        journal.update(result, score, clock.now(), 1)
+        clock.advance(gap)
+    assert journal.company.score_with == pytest.approx(50)
+
+
+def test_unknown_does_not_count_towards_scores(journal, config, clock) -> None:
+    """UNKNOWN có mức ABSENT: tính giờ có người nhưng không tính điểm."""
+    unknown = config.activity.result(A.UNKNOWN, 0.5)
+    assert unknown.attention == L.ABSENT
+    for _ in range(3):
+        journal.update(unknown, 0, clock.now(), 1)
+        clock.advance(1)
+    company = journal.company
+    assert company.seconds == pytest.approx(2)
+    assert company.score_with is None
 
 
 def test_company_counts_absent_time_but_not_its_score(journal, config, clock) -> None:
@@ -288,6 +314,9 @@ def test_context_row_does_not_commit_per_frame(journal, config, clock) -> None:
     journal._db = real
 
 
+OLD_TABLES = ("sessions", "activity_events", "samples")
+
+
 def test_old_database_without_context_table(config, clock, tmp_path) -> None:
     """Cơ sở dữ liệu tạo bằng SCHEMA cũ vẫn dùng tiếp, dữ liệu cũ còn nguyên."""
     path = tmp_path / "old.sqlite"
@@ -295,19 +324,27 @@ def test_old_database_without_context_table(config, clock, tmp_path) -> None:
     db = sqlite3.connect(path)
     db.executescript(old)
     db.execute("INSERT INTO sessions(start) VALUES (5)")
+    db.execute(
+        "INSERT INTO activity_events VALUES (1, 'READING', 'FOCUSED', 1, 3, 2, .9)"
+    )
+    db.execute("INSERT INTO samples VALUES (1, 2, 'READING', 'FOCUSED', 70)")
     db.commit()
+    before = {t: db.execute(f"SELECT * FROM {t}").fetchall() for t in OLD_TABLES}
     db.close()
     cfg = replace(config.journal, path=path, reports_dir=tmp_path)
     fresh = ActivityJournal(cfg, clock, config.activity.level_labels, wall=lambda: WALL)
     crowd(fresh, config, clock, 1, 70, 3)
     fresh.close(clock.now())
-    assert rows(fresh, "sessions")[0][:2] == (1, 5)
+    assert {t: rows(fresh, t)[:1] for t in OLD_TABLES} == {
+        t: v[:1] for t, v in before.items()
+    }
     assert len(rows(fresh, "context_events")) == 1
 
 
 def test_describe_company() -> None:
     """Không có người khác thì không in; thiếu một vế thì ghi chưa có."""
     assert describe_company(Company(0, None, 80)) is None
+    assert describe_company(Company(0.4, 70, 80)) is None  # Làm tròn còn 0 giây
     assert describe_company(Company(720, 71.2, 77.6)) == (
         "  Có người khác bên cạnh: 12 phút · điểm 71 khi có người, 78 khi một mình"
     )

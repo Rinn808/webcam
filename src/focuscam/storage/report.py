@@ -113,7 +113,7 @@ def describe_alerts(records: list[AlertRecord], labels: dict[str, str]) -> str:
 
 def describe_company(company: Company) -> str | None:
     """Một dòng cho báo cáo cuối phiên; không có người khác thì không in."""
-    if not company.seconds:
+    if round(company.seconds) == 0:
         return None
 
     def points(score: float | None) -> str:
