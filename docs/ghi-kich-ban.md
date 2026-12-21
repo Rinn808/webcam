@@ -8,7 +8,7 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 2. Chờ hiện **Đã hiệu chuẩn**. Đổi chỗ ngồi thì bấm `c` để lấy lại mốc.
 3. Bấm `d` để bật Không làm phiền, tránh tiếng nhắc chen vào.
 4. Bấm `m` để bật mic và **để bật trong mọi kịch bản**, kể cả lúc ăn. Thiếu tín hiệu này thì sau không đánh giá được phần kết hợp âm thanh.
-5. Tắt nhạc, video và tránh có người khác nói gần đó. App chỉ biết có giọng người, không biết là giọng của ai.
+5. Tắt nhạc, video và tránh có người khác nói gần đó. App chỉ biết có giọng người, không biết là giọng của ai. Kịch bản 11 đến 14 là ngoại lệ vì cần người khác trong khung, nhưng vẫn nhờ họ đừng nói.
 
 ## Cách ghi một kịch bản
 
@@ -47,7 +47,7 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 | 13 | Bạn rời ghế, người kia ở lại | `0`, `7`, `0` | Bấm `7` ngay trước khi đứng dậy, đi ra 20–30 giây, ngồi lại rồi bấm `0` |
 | 14 | Người kia cầm điện thoại hoặc ăn | `0` | Bạn làm việc bình thường, người kia dùng điện thoại hoặc ăn trong khung hình |
 
-Kịch bản 11 đến 14 cần thêm một người. **Xin phép người đó trước khi ghi.** Tệp không lưu ảnh, mặt, tay hay dáng của họ, chỉ lưu số người khác trong khung (ví dụ `1`).
+Kịch bản 11 đến 14 cần thêm một người. **Xin phép người đó trước khi ghi.** Tệp không lưu ảnh. App lọc người kia ra và chỉ lưu số người khác trong khung (ví dụ `1`). Nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Hãy nói đúng điều này với người được quay.
 
 Kịch bản 1 đến 6 quyết định tỉ lệ nhầm Nói ↔ Ăn, nên ưu tiên ghi trước. Bấm nhầm nhãn thì xóa tệp đó rồi ghi lại.
 
