@@ -4,11 +4,13 @@ import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..activity.states import Activity, ActivityResult, AttentionLevel
 from ..alerts.engine import AlertRecord
 from ..clock import Clock
 from ..settings import JournalSettings
+from ..vision.observer import Observation
 
 # Thời gian lưu dạng epoch giây để đọc lại bằng bất kỳ công cụ nào.
 SCHEMA = """
@@ -33,8 +35,44 @@ CREATE TABLE IF NOT EXISTS context_events(
     session_id INTEGER NOT NULL REFERENCES sessions(id),
     context TEXT NOT NULL, start_ts REAL NOT NULL, end_ts REAL NOT NULL,
     others INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_suggestions(
+    session_id INTEGER NOT NULL REFERENCES sessions(id), ts REAL NOT NULL,
+    rule TEXT, activity TEXT NOT NULL, confidence REAL NOT NULL,
+    description TEXT NOT NULL, evidence TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS returns(
+    session_id INTEGER NOT NULL REFERENCES sessions(id), ts REAL NOT NULL,
+    away_s REAL NOT NULL, app TEXT, app_s REAL, refocus_s REAL);
 """
 OTHER_PERSON = "OTHER_PERSON_PRESENT"
+
+
+def forget_apps(path: Path) -> int:
+    """Xóa tên và thời gian dùng ứng dụng, trả số dòng đã xóa."""
+    if not path.exists():
+        return 0
+    db = sqlite3.connect(path)
+    try:
+        # Không có dòng này thì tên cũ còn nằm trong phần trống của tệp.
+        db.execute("PRAGMA secure_delete = ON")
+        db.executescript(SCHEMA)  # Tệp cũ chưa có bảng returns
+        count = db.execute(
+            "UPDATE returns SET app = NULL, app_s = NULL WHERE app IS NOT NULL"
+        ).rowcount
+        db.commit()
+        return count
+    finally:
+        db.close()
+
+
+@dataclass(eq=False)
+class Return:
+    """Một lần quay lại. refocus_s chỉ có khi sau đó tập trung liên tục đủ lâu."""
+
+    at: float
+    away_s: float
+    app: str | None
+    app_s: float | None
+    refocus_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +147,7 @@ class ActivityJournal:
         self.events: list[Event] = []  # Sự kiện đã đóng, dùng cho báo cáo cuối phiên
         self._next_sample: float | None = None
         self._alert_rows: dict[AlertRecord, int] = {}
+        self._return_rows: dict[Return, int] = {}
         self.closed = False
         # Lần cập nhật trước: ts, others, điểm, người dùng có mặt
         self._last: tuple[float, int, float, bool] | None = None
@@ -235,6 +274,28 @@ class ActivityJournal:
             )
         self._db.commit()
 
+    def save_return(self, back: Return) -> None:
+        """Ghi lúc quay lại, cập nhật khi đã tập trung ổn định."""
+        row = self._return_rows.get(back)
+        if row is None:
+            self._return_rows[back] = self._insert(
+                "INSERT INTO returns VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    self.session,
+                    self._offset + back.at,
+                    back.away_s,
+                    back.app,
+                    back.app_s,
+                    back.refocus_s,
+                ),
+            )
+        else:
+            self._db.execute(
+                "UPDATE returns SET refocus_s = ? WHERE rowid = ?",
+                (back.refocus_s, row),
+            )
+        self._db.commit()
+
     def save_transcript(
         self, ts: float, mode: str, text: str, confidence: float
     ) -> None:
@@ -242,6 +303,24 @@ class ActivityJournal:
         self._db.execute(
             "INSERT INTO transcripts VALUES (?, ?, ?, ?, ?)",
             (self.session, self._offset + ts, mode, text, confidence),
+        )
+        self._db.commit()
+
+    def save_suggestion(
+        self, seen: Observation, ts: float, rule: Activity | None
+    ) -> None:
+        """Nhãn gợi ý của AI cạnh nhãn của luật tại lúc chụp, không có ảnh."""
+        self._db.execute(
+            "INSERT INTO ai_suggestions VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                self.session,
+                self._offset + ts,
+                rule,
+                seen.activity,
+                seen.confidence,
+                seen.description,
+                ", ".join(seen.evidence),
+            ),
         )
         self._db.commit()
 

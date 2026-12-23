@@ -1,11 +1,12 @@
 """Điều phối dự đoán, biểu quyết, điểm và lịch sử trong RAM."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..activity.monitor import ActivityMonitor, ActivityStatus
 from ..activity.recognizer import ActivityInput
 from ..calibration.session import Baseline
+from ..conditions import CLEAR, DARK, Conditions
 from ..detectors.observations import Scene
 from ..features.extractor import FrameFeatures
 from ..intervals import Span, TimeWindow
@@ -64,8 +65,12 @@ class BehaviorMonitor:
         self.scorer.interrupt()
 
     def _classify(
-        self, features: FrameFeatures | None, now: float, present: bool
+        self, features: FrameFeatures | None, now: float, present: bool, dark: bool
     ) -> tuple[BehaviorResult, S]:
+        if dark:
+            self._model.unavailable(now)
+            self._vote.reset()
+            return unknown(DARK), S.UNKNOWN
         if features is None and present:
             raw = self._model.unavailable(now)
         elif self._baseline is None and present:
@@ -89,6 +94,7 @@ class BehaviorMonitor:
         baseline: Baseline | None,
         scene: Scene | None = None,
         beside: bool = False,  # Thấy mặt người khác ở lần quét gần nhất
+        conditions: Conditions = CLEAR,
     ) -> FocusStatus:
         """Đánh giá sau hiệu chuẩn và xuất các đoạn màu cho cửa sổ gần nhất."""
         if self._baseline != baseline:
@@ -96,11 +102,21 @@ class BehaviorMonitor:
             self._baseline = baseline
             self._model = self._factory(baseline)
         self._last = now
-        result, charge = self._classify(features, now, face_present)
+        if conditions.masked and features is not None and baseline is not None:
+            # Miệng sau khẩu trang là số đoán, nên coi như đang ngậm.
+            features = replace(features, mar=baseline.mar, mouth_smile=None)
+        dark = conditions.dark
+        result, charge = self._classify(features, now, face_present, dark)
         activity = None
         if self._activity is not None:
             sample = ActivityInput(
-                scene or Scene(), features, baseline, face_present, result, beside
+                scene or Scene(),
+                features,
+                baseline,
+                face_present,
+                result,
+                beside,
+                conditions,
             )
             activity = self._activity.update(sample, charge, now)
         if baseline is not None:

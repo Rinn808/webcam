@@ -199,6 +199,7 @@ def test_phone_in_hand_not_near_head(
         (_palm(0.95, 0.60, 0.50, 0.20), A.WORKING_SCREEN),  # Nắm, to vì ở gần ống kính
         (_palm(0.85, 0.61, 0.50, 0.20), A.HAND_ON_FACE),  # Ngón cong lên cằm
         (_palm(0.95, 0.71, 0.48, 0.10), A.HAND_ON_FACE),  # Bàn tay nghiêng áp má
+        (_palm(0.60, 0.50, 0.35, 0.10), A.HAND_ON_FACE),  # Xòe tay che miệng
     ],
 )
 def test_hand_held_in_front_of_the_face(

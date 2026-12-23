@@ -21,7 +21,7 @@ def test_paths_are_relative_to_project() -> None:
 def test_model_integrity(tmp_path: Path) -> None:
     """Chỉ thay thế tệp sau khi kiểm tra đủ nội dung."""
     target = tmp_path / "models/face_landmarker.task"
-    with pytest.raises(ModelError, match="download_model"):
+    with pytest.raises(ModelError, match="Cài lại FocusCam"):
         verify_model(target)
     digest = sha256(b"ok").hexdigest()
     install_model(target, b"ok", digest)

@@ -66,12 +66,14 @@ def test_recording_has_no_image() -> None:
         "label",
         "voice",
         "others",
+        "ai",  # Nhãn và độ tin, không có câu mô tả
+        "conditions",
     ]
 
 
 def test_digit_keys_label_the_recording(clock, tmp_path, result) -> None:
     """Nhãn giữ đến khi bấm số khác; lần ghi sau bắt đầu lại không nhãn."""
-    keys = ["r", "", "2", "", "0", "9", "r", "1", "r", "", "q"]
+    keys = ["r", "", "2", "", "0", "x", "r", "1", "r", "", "q"]
     app = _app(clock, keys, result, tmp_path / "rec")
     app.recordings = tmp_path / "rec"
     times = iter(("a.jsonl", "b.jsonl"))

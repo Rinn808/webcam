@@ -53,6 +53,7 @@ def play(
                 entry.baseline,
                 entry.scene,
                 False,  # Tệp ghi không có vị trí người khác nên không biết có mặt
+                entry.conditions,
             ),
         )
 

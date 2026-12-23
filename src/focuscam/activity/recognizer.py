@@ -7,6 +7,7 @@ from ..behavior.config import BehaviorSettings
 from ..behavior.smoothing import Hysteresis
 from ..behavior.states import BehaviorResult, BehaviorState
 from ..calibration.session import Baseline
+from ..conditions import CLEAR, Conditions
 from ..detectors.observations import Scene
 from ..features.extractor import FrameFeatures
 from .config import ActivitySettings
@@ -26,6 +27,7 @@ class ActivityInput:
     face_present: bool
     behavior: BehaviorResult
     beside: bool = False  # Thấy mặt người khác bên cạnh
+    conditions: Conditions = CLEAR
 
 
 class BaseActivityRecognizer(ABC):
@@ -139,7 +141,7 @@ class ActivityRecognizer(BaseActivityRecognizer):
             (A.HAND_ON_FACE, touch, cfg.motion_confidence),
             (A.USING_PHONE, phone, cue.phone),
             (A.DRINKING, drink, cue.drink),
-            (A.EATING, eat, cfg.motion_confidence),
+            (A.EATING, eat and not s.conditions.masked, cfg.motion_confidence),
         ]
         return [
             cfg.result(activity, confidence)

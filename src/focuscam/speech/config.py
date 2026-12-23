@@ -4,37 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..activity.config import check_numbers
-from ..platform.accelerator import TORCH_DEVICES
 
 ENGINES = ("mlx", "faster")
-
-
-@dataclass(frozen=True)
-class LipSettings:
-    """Tách từ theo chuyển động môi và điều kiện chấp nhận kết quả."""
-
-    reader: str
-    device: str
-    data_dir: Path
-    model_path: Path
-    frames: int
-    motion_window_s: float
-    motion_speed: float
-    pad_s: float
-    hold_s: float
-    min_s: float
-    max_s: float
-    neighbors: int
-    band: int
-    tolerance: float
-    min_confidence: float
-
-    def __post_init__(self) -> None:
-        check_numbers(self, {"reader", "device", "data_dir", "model_path"})
-        if self.reader not in ("template", "neural"):
-            raise ValueError("speech.lips.reader phải là template hoặc neural")
-        if self.device not in TORCH_DEVICES:
-            raise ValueError(f"speech.lips.device phải là một trong {TORCH_DEVICES}")
+TRIGGERS = ("vad", "talking", "both")
 
 
 @dataclass(frozen=True)
@@ -65,14 +37,15 @@ class SpeechModel:
 
 @dataclass(frozen=True)
 class SpeechSettings:
-    """Micro, cắt câu, chọn chế độ và bộ nhận dạng giọng nói."""
+    """Micro, cắt câu và bộ nhận dạng giọng nói."""
 
+    captions: bool  # Cần cài thêm: tasks.py install-captions
     mic_on_start: bool
+    trigger: str
+    talking_bonus: float
     device: int | str | None
     quiet_dbfs: float
-    noisy_dbfs: float
     level_s: float
-    ambient_s: float
     pre_roll_s: float
     hold_s: float
     min_s: float
@@ -84,29 +57,30 @@ class SpeechSettings:
     caption_s: float
     save_transcripts: bool
     vad: VadSettings
-    lips: LipSettings
 
     def __post_init__(self) -> None:
         check_numbers(
             self,
             {
+                "captions",
                 "mic_on_start",
+                "trigger",
                 "device",
                 "quiet_dbfs",
-                "noisy_dbfs",
                 "engine",
                 "models",
                 "language",
                 "save_transcripts",
                 "vad",
-                "lips",
             },
         )
-        for key in ("mic_on_start", "save_transcripts"):
+        for key in ("captions", "mic_on_start", "save_transcripts"):
             if not isinstance(getattr(self, key), bool):
                 raise ValueError(f"speech.{key} phải là true hoặc false")
-        if not self.quiet_dbfs < self.noisy_dbfs < 0:
-            raise ValueError("speech cần quiet_dbfs < noisy_dbfs < 0")
+        if not self.quiet_dbfs < 0:
+            raise ValueError("speech.quiet_dbfs phải nhỏ hơn 0")
+        if self.trigger not in TRIGGERS:
+            raise ValueError(f"speech.trigger phải là một trong {TRIGGERS}")
         if self.engine not in ("auto", *ENGINES):
             raise ValueError(f"speech.engine phải là auto hoặc một trong {ENGINES}")
         if sorted(m.engine for m in self.models) != sorted(ENGINES):

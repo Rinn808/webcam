@@ -27,6 +27,8 @@ Mỗi kịch bản là một bản ghi 1–2 phút có nhãn thật do bạn b�
 | `6` | Nhai kẹo cao su |
 | `0` | Khác, làm việc |
 | `7` | Vắng mặt, lúc bạn rời ghế |
+| `8` | Dùng điện thoại |
+| `9` | Nhắm mắt hoặc ngủ gục |
 
 ## Các kịch bản
 
@@ -61,15 +63,28 @@ python3 tasks.py evaluate
 
 Lệnh này chấm mọi tệp có nhãn và lưu `eval_<ngày>.md` vào `reports/` của thư mục dữ liệu. Chạy lại trong ngày thì thêm số thứ tự, không ghi đè báo cáo cũ.
 
+- **Macro-F1**: trung bình điểm F1 của các lớp có nhãn thật, mỗi lớp nặng như nhau. Khoảng tin cậy 95% tính theo **số người**, không theo số giây; dưới `evaluation.min_people` người thì ghi "chưa đủ dữ liệu".
+- **Chưa xác định**: phần thời gian app không kết luận được.
 - **Nhầm Nói ↔ Ăn**: số giây nói bị báo Ăn cộng số giây ăn bị báo Nói, chia cho tổng số giây nói và ăn. Mục tiêu dưới 10%. Luôn xem cùng dòng **Nhận ra Nói, nhận ra Ăn**: app bỏ sót hết thì tỉ lệ nhầm cũng là 0%.
 - **Vừa ăn vừa nói**: app chưa có nhãn này nên recall đang là 0%. Báo Ăn hoặc Nói ở đoạn này không bị tính là báo nhầm.
 - **Có giọng**: phần thời gian nghe thấy giọng người trong từng tệp. Tệp nói nên cao, tệp ăn nên gần 0%; hiện `mic tắt` thì nên ghi lại tệp đó. Luật nhận diện hiện tại chưa dùng số này.
 - **Số đo miệng theo nhãn thật**: trung vị và khoảng 10%–90% của từng đặc trưng. Nhai thường đều và chậm (khoảng 1–2,5 nhịp mỗi giây), môi hay khép; nói thì nhịp rối, khẩu hình đổi nhiều. Hiện chỉ để xem số đo nào tách được hai nhãn, luật nhận diện chưa dùng.
 - **Vắng mặt** (kịch bản 13): app chờ một lúc rồi mới báo vắng, nên vài giây đầu sau khi bạn đi có thể tính là bỏ sót. Vì vậy hãy đi ra 20–30 giây. Xem cột **Đúng** của dòng Vắng mặt, và bảng nhầm lẫn để biết app báo gì khi bạn đã đi.
-- **Kịch bản 11 đến 14**: điểm chỉ cho biết app có nhận nhầm người kia thành bạn hay không. Người kia cầm điện thoại thì điểm không hiện lỗi, vì dùng điện thoại được tính vào **Khác**. Hãy xem cột **App báo nhiều nhất**: nếu hiện USING_PHONE hay EATING là app đã nhầm tay người kia với tay bạn.
+- **Kịch bản 11 đến 14**: điểm chỉ cho biết app có nhận nhầm người kia thành bạn hay không. Bạn làm việc (phím `0`) mà app báo Dùng điện thoại hay Ăn thì là đã nhầm tay người kia với tay bạn.
+- **Cảnh báo**: báo sai mỗi giờ, bỏ sót và báo muộn, cho ba loại có nhãn thật để so. Cần đoạn làm việc dài (phím `0`) thì số báo sai mỗi giờ mới có nghĩa.
+- **Tập kiểm tra và tập chỉnh ngưỡng**: chia theo mã người trong tên tệp. Muốn đo trên nhiều người, làm theo [Thu mẫu 10 người](thu-mau-10-nguoi.md).
+- **Luật và AI** (chỉ có khi AI chạy lúc ghi): so luật với AI trên đúng những giây AI đã xem ảnh.
 - **Nhai kẹo cao su**: chỉ theo dõi xem có bị báo thành Nói hay không.
 
-## Chấm bằng luật cũ để lấy mốc
+## So với mốc
+
+`baseline/moc_buoc_B.json` giữ kết quả ngày 23/12/2026: 1 người, 65 giây có nhãn Uống, macro-F1 35%. Con số này chỉ dùng để biết sửa code có làm tệ đi không, **không phải độ chính xác của app**. Sau khi thu đủ người, lưu mốc mới:
+
+```bash
+python3 tasks.py evaluate --save-baseline
+```
+
+## Chấm bằng luật cũ
 
 `baseline/luat_buoc_A.zip` là mã nguồn trước khi sửa lỗi nhầm Nói và Ăn. Chấm cùng các bản ghi bằng bản này sẽ ra mốc để so sánh. Giải nén ra thư mục nào cũng được:
 

@@ -31,6 +31,7 @@ class VoiceSpeaker(BaseNotifier):
         self._lines: deque[Line] = deque(maxlen=QUEUE)
         self._changed = Condition()
         self._stop = Event()
+        self.speaking = False  # Micro bỏ qua tiếng của chính app
         Thread(target=self._run, name="focuscam-voice", daemon=True).start()
 
     def send(self, message: str) -> None:
@@ -64,10 +65,13 @@ class VoiceSpeaker(BaseNotifier):
                 stop = self._stop = Event()
             if stop.wait(self._pause_s):
                 continue
+            self.speaking = True
             try:
                 self._speak(line, stop)
             except Exception:  # Luồng nền: một câu lỗi không được làm mất giọng
                 logger.exception("Không đọc được câu nhắc")
+            finally:
+                self.speaking = False
 
     def _speak(self, line: Line, stop: Event) -> None:
         paths = next(filter(None, (p.find(line.clips) for p in self._packs)), None)

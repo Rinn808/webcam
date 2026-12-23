@@ -4,7 +4,6 @@ import json
 import runpy
 import sys
 import time
-from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from random import Random
@@ -20,8 +19,7 @@ from focuscam.settings import SettingsError, load_voice
 from focuscam.speech.microphone import loudness
 from focuscam.voice import recording
 from focuscam.voice.builder import build_pack
-from focuscam.voice.config import CloneSettings, VoiceChoice
-from focuscam.voice.engines import EdgeTTSEngine, load_engine
+from focuscam.voice.config import VoiceChoice
 from focuscam.voice.lines import (
     LINES_PATH,
     Clip,
@@ -37,7 +35,7 @@ from focuscam.voice.speaker import VoiceSpeaker
 
 ROOT = Path(__file__).resolve().parents[1]
 NOON, NIGHT = datetime(2026, 1, 5, 12), datetime(2026, 1, 5, 23, 30)
-KORVA = VoiceChoice("korva", "khanh_vy")
+VOICE = VoiceChoice("gemini", "Sulafat")
 RATE = 16000
 
 
@@ -150,11 +148,11 @@ def test_pack_ignores_missing_and_outdated_files(tmp_path, caplog) -> None:
 
 def test_build_only_changed_lines(tmp_path) -> None:
     """Lần hai không nạp model; sửa một câu chỉ tạo lại câu đó."""
-    engine = Mock(license="Apache-2.0")
-    engine.synthesize.side_effect = lambda text: (tone(), RATE)
+    engine = Mock(license="Giấy phép")
+    engine.synthesize.side_effect = lambda text, style: (tone(), RATE)
     load, config = Mock(return_value=engine), load_voice()
 
-    def build(clips, choice=KORVA) -> int:
+    def build(clips, choice=VOICE) -> int:
         pack = VoicePack.load(tmp_path)
         return build_pack(pack, clips, choice, config, load, Mock())[0]
 
@@ -163,13 +161,13 @@ def test_build_only_changed_lines(tmp_path) -> None:
     assert load.call_count == 1
     edited = Clip("a.light.2", "Hai nhé")
     assert build([one, edited]) == 1
-    assert engine.synthesize.call_args.args == ("Hai nhé",)
-    assert build([one, edited], VoiceChoice("korva", "gia_bao")) == 2
-    assert build([one], VoiceChoice("korva", "gia_bao")) == 0
+    assert engine.synthesize.call_args.args[0] == "Hai nhé"
+    assert build([one, edited], VoiceChoice("gemini", "Puck")) == 2
+    assert build([one], VoiceChoice("gemini", "Puck")) == 0
     assert not (tmp_path / "a.light.2.wav").exists()
     manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["voice"] == "gia_bao" and manifest["source"] == "korva"
-    assert manifest["license"] == "Apache-2.0" and list(manifest["clips"]) == [one.id]
+    assert manifest["voice"] == "Puck" and manifest["source"] == "gemini"
+    assert manifest["license"] == "Giấy phép" and list(manifest["clips"]) == [one.id]
 
 
 def test_polish_trims_and_levels() -> None:
@@ -192,52 +190,10 @@ def test_polish_trims_and_levels() -> None:
 def test_shipped_pack_matches_the_lines(catalog) -> None:
     """Gói đi kèm dự án có đủ mọi câu hiện tại."""
     voice = load_voice()
-    name, choice = voice.builds[voice.fallback]
-    assert name in voice.packs
-    pack = VoicePack.load(voice.root / name)
+    assert voice.packs[-1] == "neural"
+    pack = VoicePack.load(voice.root / "neural")
     assert [c.id for c in catalog.clips() if pack.find([c]) is None] == []
-    assert pack.license and pack.source == choice.engine
-
-
-# --- Cấu hình và engine
-
-
-def test_cloning_requires_consent(tmp_path) -> None:
-    with pytest.raises(ValueError, match="đồng ý"):
-        CloneSettings(tmp_path / "a.wav", False)
-    clone = CloneSettings(tmp_path / "a.wav", True)
-    with pytest.raises(ValueError, match="vieneu"):
-        load_engine(KORVA, replace(load_voice(), clone=clone))
-
-
-def test_engines_receive_choice(monkeypatch, tmp_path) -> None:
-    """Đúng giọng, tốc độ và mẫu giọng được chuyển tới từng thư viện."""
-    vieneu, korva, hub = Mock(), Mock(), Mock()
-    vieneu.Vieneu.return_value.sample_rate = 48000
-    vieneu.Vieneu.return_value.infer.return_value = tone()
-    korva.TTS.return_value.sample_rate = 44100
-    korva.TTS.return_value.synthesize.return_value = (tone(), 0.5)
-    for name, module in (
-        ("vieneu", vieneu),
-        ("korvatts", korva),
-        ("huggingface_hub", hub),
-    ):
-        monkeypatch.setitem(sys.modules, name, module)
-    plain = load_voice()
-    voice = VoiceChoice("vieneu", "Mai Anh")
-    assert load_engine(voice, plain).synthesize("chào")[1] == 48000
-    infer = vieneu.Vieneu.return_value.infer
-    infer.assert_called_with("chào", voice="Mai Anh")
-    clone = CloneSettings(tmp_path / "toi.wav", True)
-    load_engine(voice, replace(plain, clone=clone)).synthesize("chào")
-    infer.assert_called_with("chào", ref_audio=str(tmp_path / "toi.wav"))
-    with pytest.raises(ValueError, match="tốc độ"):
-        load_engine(VoiceChoice("vieneu", "Mai Anh", 1.2), plain)
-    load_engine(VoiceChoice("korva", "gia_bao", 1.1), plain).synthesize("chào")
-    options = korva.TTS.return_value.synthesize.call_args.kwargs
-    assert (options["voice"], options["speed"]) == ("gia_bao", 1.1)
-    edge = load_engine(VoiceChoice("edge", "vi-VN-HoaiMyNeural", 0.9), plain)
-    assert isinstance(edge, EdgeTTSEngine) and edge._rate == "-10%"
+    assert pack.license and pack.source == "korva"
 
 
 # --- Hàng đợi
@@ -324,6 +280,18 @@ def test_cancel_stops_and_broken_file_uses_system_voice(rig, caplog) -> None:
     assert "tệp hỏng" in caplog.text
     rig.speaker.send("không có tiếng sẵn")
     until(lambda: rig.system.sent[-1] == "không có tiếng sẵn")
+
+
+def test_speaking_only_while_sound_plays(rig, monkeypatch) -> None:
+    """Mic dựa vào cờ này để không chép lại câu nhắc của app."""
+    assert not rig.speaker.speaking
+    rig.say(1)
+    until(lambda: rig.speaker.speaking)
+    rig.player.finish()
+    until(lambda: not rig.speaker.speaking)
+    monkeypatch.setattr(rig.system, "send", Mock(side_effect=OSError("hỏng")))
+    rig.say(3)
+    until(lambda: rig.system.send.called and not rig.speaker.speaking)
 
 
 def test_cancel_during_chime_pause(tmp_path) -> None:

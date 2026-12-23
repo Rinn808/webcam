@@ -20,7 +20,6 @@ ONNX: dict[str, tuple[str, dict[str, str]]] = {
     "openvino": ("OpenVINOExecutionProvider", {"device_type": "AUTO:GPU,CPU"}),
 }
 ONNX_DEVICES = ("auto", *ONNX, "cpu")
-TORCH_DEVICES = ("auto", "mps", "cuda", "cpu")
 
 
 def onnx_providers(device: str, available: Sequence[str]) -> list[Any]:
@@ -32,22 +31,6 @@ def onnx_providers(device: str, available: Sequence[str]) -> list[Any]:
     if not found and device not in ("auto", "cpu"):
         logger.warning("Máy này không có %s cho YOLO, chuyển sang CPU.", device)
     return [*found, CPU]
-
-
-def torch_device(device: str = "auto") -> str:
-    """mps → cuda → cpu."""
-    import torch
-
-    ready = {
-        "mps": torch.backends.mps.is_available(),
-        "cuda": torch.cuda.is_available(),
-        "cpu": True,
-    }
-    if device != "auto":
-        if ready[device]:
-            return device
-        logger.warning("PyTorch không dùng được %s, tự chọn thiết bị khác.", device)
-    return next(name for name, ok in ready.items() if ok)
 
 
 def whisper_device() -> tuple[str, str]:

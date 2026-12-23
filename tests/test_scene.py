@@ -2,13 +2,13 @@
 
 from concurrent.futures import Future
 from dataclasses import replace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from focuscam.detectors.observations import ObjectBox, Pose, Scene, Sighting
-from focuscam.detectors.scene import SceneDetector, build_scene, with_face
+from focuscam.detectors.scene import SceneDetector, with_face
 from focuscam.settings import Settings
 
 
@@ -138,26 +138,4 @@ def test_close_reaches_every_model(config: Settings) -> None:
     with pytest.raises(RuntimeError):
         sensor.close()
     for model in models:
-        model.close.assert_called_once()
-
-
-def test_build_scene_closes_opened_models_on_failure(config: Settings) -> None:
-    """Model thứ tư lỗi thì ba model đã mở được đóng."""
-    opened = []
-
-    def make(*_: object) -> Mock:
-        if len(opened) == 3:
-            raise RuntimeError("thiếu model")
-        opened.append(Mock())
-        return opened[-1]
-
-    with (
-        patch("focuscam.detectors.pose.PoseDetector", side_effect=make),
-        patch("focuscam.detectors.hand.HandDetector", side_effect=make),
-        patch("focuscam.detectors.object.ObjectDetector", side_effect=make),
-        pytest.raises(RuntimeError),
-    ):
-        build_scene(config.sensors, config.primary_person)
-    assert len(opened) == 3
-    for model in opened:
         model.close.assert_called_once()

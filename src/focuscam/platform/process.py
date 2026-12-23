@@ -11,6 +11,7 @@ def setup_process() -> None:
     Windows chỉ có spawn. Dùng spawn cả trên Mac để lỗi không pickle được lộ ra
     ngay khi phát triển.
     """
+    multiprocessing.freeze_support()  # Bản đóng gói gọi lại chính nó làm tiến trình con
     multiprocessing.set_start_method("spawn", force=True)
     for stream in (sys.stdout, sys.stderr):
         # Windows ghi ra tệp bằng bảng mã cũ, không có đủ chữ tiếng Việt.

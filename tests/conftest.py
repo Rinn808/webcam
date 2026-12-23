@@ -1,17 +1,26 @@
 """Dữ liệu giả dùng chung cho các bài kiểm thử thời gian."""
 
+import os
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import mkdtemp
 
 import numpy as np
+import platformdirs
 import pytest
+
+# Đặt trước khi nạp focuscam: bài nào lắp app bằng cấu hình thật cũng không được
+# đọc, ghi hay tự xóa dữ liệu thật của người đang chạy kiểm thử.
+_REAL = platformdirs.user_data_path
+_SAFE = Path(mkdtemp(prefix="focuscam-test-"))
+platformdirs.user_data_path = lambda *_, **__: _SAFE / "FocusCam"  # type: ignore
 
 from focuscam.analysis import AnalysisResult
 from focuscam.calibration.session import Baseline
 from focuscam.detectors.observations import Hand, ObjectBox, Pose, Scene
 from focuscam.features.extractor import FrameFeatures
-from focuscam.platform.base import AudioPlayer, Permissions
+from focuscam.platform.base import Access, AudioPlayer, Permissions
 from focuscam.settings import Settings, load_settings
 
 
@@ -43,6 +52,10 @@ class FakePermissions(Permissions):
         self.asked.append((device, timeout))
         if self.error is not None:
             raise self.error
+
+    def status(self, device: str) -> Access:
+        """Bị chặn khi được giao một lỗi."""
+        return Access.AUTHORIZED if self.error is None else Access.DENIED
 
     def help(self, device: str) -> str:
         """Chỉ dẫn giả."""
@@ -128,3 +141,32 @@ def result(neutral, baseline) -> AnalysisResult:
     )
     features = replace(neutral, axes=((1, 2), (3, 4)))
     return AnalysisResult(features, baseline, 1, False, True, False, scene=scene)
+
+
+_PROJECT = Path(__file__).resolve().parents[1]
+_PROTECTED = (
+    _REAL("FocusCam", appauthor=False),
+    _PROJECT / "data",
+    _PROJECT / "reports",
+    _PROJECT / "models",
+)
+
+
+@pytest.fixture(autouse=True)
+def _real_data_is_off_limits(monkeypatch) -> None:
+    """Không bài nào xóa được dữ liệu thật, kể cả khi viết nhầm đường dẫn."""
+    assert load_settings().data_dir not in _PROTECTED
+
+    def guard(name: str) -> None:
+        original = getattr(Path, name)
+
+        def checked(self: Path, *args, **kwargs):
+            full = Path(os.path.abspath(self))
+            if any(full == p or p in full.parents for p in _PROTECTED):
+                raise AssertionError(f"Kiểm thử định đổi dữ liệu thật: {full}")
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, name, checked)
+
+    for name in ("unlink", "rmdir", "rename", "replace"):
+        guard(name)

@@ -10,11 +10,13 @@ POSE_SHA256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
 HAND_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 YOLO_SHA256 = "b1a053916c9d667d05a53bfb43764a0aabb11dee20795af75b8ce408760685d3"
 VAD_SHA256 = "59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b"
-HELP = "Chạy .venv/bin/python download_model.py trong thư mục focuscam."
+HELP = "Cài lại FocusCam. Chạy từ mã nguồn thì chạy: python3 tasks.py install"
 
 
 class ModelError(RuntimeError):
     """Thiếu model hoặc model sai phiên bản."""
+
+    code = "MDL-01"
 
 
 def _check(payload: bytes, digest: str) -> None:

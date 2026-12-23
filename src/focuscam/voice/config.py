@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-ENGINES = ("gemini", "vieneu", "korva", "edge")
+ENGINES = ("gemini",)
 
 
 @dataclass(frozen=True)
 class VoiceChoice:
-    """Một engine và một giọng để tạo gói hoặc để nghe so sánh."""
+    """Một engine và một giọng để tạo gói."""
 
     engine: str
     voice: str
@@ -19,21 +19,6 @@ class VoiceChoice:
             raise ValueError(f"engine phải là một trong {ENGINES}")
         if not 0.5 <= self.speed <= 2:
             raise ValueError("speed phải từ 0.5 đến 2")
-
-
-@dataclass(frozen=True)
-class CloneSettings:
-    """Mẫu giọng để nhân bản; chỉ dùng khi chủ giọng đã đồng ý."""
-
-    sample: Path | None
-    consent: bool
-
-    def __post_init__(self) -> None:
-        if self.sample is not None and self.consent is not True:
-            raise ValueError(
-                "clone: chỉ dùng giọng của bạn hoặc người đã đồng ý, "
-                "sau đó đặt consent: true"
-            )
 
 
 @dataclass(frozen=True)
@@ -73,21 +58,14 @@ class VoiceSettings:
     pause_s: float
     level_dbfs: float
     record_rate: int
-    engine: str
-    fallback: str | None
     builds: dict[str, tuple[str, VoiceChoice]]  # engine → tên gói, giọng
     gemini: GeminiSettings
     preview_dir: Path
-    clone: CloneSettings
-    compare: tuple[VoiceChoice, ...]
 
     def __post_init__(self) -> None:
         names = (*self.packs, *(pack for pack, _ in self.builds.values()))
         if not all(p and Path(p).name == p for p in names):
             raise ValueError("packs phải là tên thư mục trong root")
-        for engine in (self.engine, self.fallback):
-            if engine is not None and engine not in self.builds:
-                raise ValueError(f"engine và fallback phải có trong {[*self.builds]}")
         if not 0 <= self.pause_s <= 5:
             raise ValueError("pause_s phải từ 0 đến 5")
         if not -40 <= self.level_dbfs <= -10:

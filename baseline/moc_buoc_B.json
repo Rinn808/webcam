@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-23",
+  "set": "tuning",
+  "enough": false,
+  "people": 1,
+  "hours": 0.0181,
+  "files": [
+    "20261219_142308"
+  ],
+  "macro_f1": 0.35443037974683544,
+  "unknown_rate": 0.015384615384615385,
+  "classes": {
+    "TALKING": {
+      "seconds": 0,
+      "precision": 0.0,
+      "recall": null
+    },
+    "EATING": {
+      "seconds": 0,
+      "precision": null,
+      "recall": null
+    },
+    "EATING_TALKING": {
+      "seconds": 0,
+      "precision": null,
+      "recall": null
+    },
+    "DRINKING": {
+      "seconds": 65,
+      "precision": 1.0,
+      "recall": 0.2153846153846154
+    },
+    "HAND_ON_FACE": {
+      "seconds": 0,
+      "precision": 0.0,
+      "recall": null
+    },
+    "OTHER": {
+      "seconds": 0,
+      "precision": 0.0,
+      "recall": null
+    },
+    "ABSENT": {
+      "seconds": 0,
+      "precision": null,
+      "recall": null
+    },
+    "USING_PHONE": {
+      "seconds": 0,
+      "precision": null,
+      "recall": null
+    },
+    "SLEEPING": {
+      "seconds": 0,
+      "precision": 0.0,
+      "recall": null
+    }
+  },
+  "alerts": {
+    "Mất tập trung lâu": {
+      "hours": 0.0184,
+      "false": 0,
+      "false_per_hour": 0.0,
+      "expected": 0,
+      "missed": 0,
+      "median_delay_s": null
+    },
+    "Dùng điện thoại": {
+      "hours": 0.0184,
+      "false": 0,
+      "false_per_hour": 0.0,
+      "expected": 0,
+      "missed": 0,
+      "median_delay_s": null
+    },
+    "Buồn ngủ / Có thể đang ngủ": {
+      "hours": 0.0184,
+      "false": 0,
+      "false_per_hour": 0.0,
+      "expected": 0,
+      "missed": 0,
+      "median_delay_s": null
+    }
+  }
+}

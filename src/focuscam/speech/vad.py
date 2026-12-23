@@ -7,7 +7,7 @@ from typing import Protocol
 
 import numpy as np
 
-from ..model import VAD_SHA256, ModelError, verify_model
+from ..model import VAD_SHA256, verify_model
 from .microphone import RATE, STALE_S, Audio, Microphone
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,7 @@ class SileroVad:
     def __init__(self, path: Path) -> None:
         import onnxruntime as ort
 
+        ort.disable_telemetry_events()  # Bản Windows bật sẵn
         options = ort.SessionOptions()
         options.intra_op_num_threads = options.inter_op_num_threads = 1
         self._session = ort.InferenceSession(
@@ -71,6 +72,11 @@ class VoiceMeter:
         self._heard_at = 0.0
         self.value: float | None = None
 
+    @property
+    def failed(self) -> bool:
+        """Đã thử nạp model và không được."""
+        return self._model is None and self._load is None
+
     def reset(self) -> None:
         """Gọi khi bật hoặc tắt mic, vì bộ đệm đếm lại từ đầu."""
         self._position = 0
@@ -87,8 +93,8 @@ class VoiceMeter:
             load, self._load = self._load, None  # Hỏng thì không thử lại mỗi khung
             try:
                 self._model = load()
-            except ModelError as exc:
-                logger.error("Không đo được giọng người. %s", exc)
+            except Exception as exc:  # Phần phụ: hỏng kiểu gì cũng không dừng app
+                logger.error("[MDL-03] Không đo được giọng người. %s", exc)
         if self._model is None:
             return
         audio, start = self._mic.since(self._position)
@@ -96,7 +102,11 @@ class VoiceMeter:
         self._position = start + size
         if size:
             chunks = audio[:size].reshape(-1, CHUNK)
-            self.value = max(self._model.probability(c) for c in chunks)
+            try:
+                self.value = max(self._model.probability(c) for c in chunks)
+            except Exception as exc:
+                logger.error("[MDL-03] Không đo được giọng người. %s", exc)
+                self._model = self.value = None
             self._heard_at = now
         elif now - self._heard_at > STALE_S:
             self.value = None  # Thiết bị ngừng gửi mẫu

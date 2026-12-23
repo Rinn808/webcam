@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from conftest import FakePermissions
 from test_replay import _app, read_recording
-from test_speech_app import FakeMic, FakeWorker
+from test_speech_app import FakeMic
 
 from focuscam.app import RECORDING
 from focuscam.model import ModelError
@@ -101,9 +101,7 @@ def test_missing_model_only_disables_the_meter(mic, caplog) -> None:
 def test_recording_keeps_only_the_number(config, clock, tmp_path, result, mic) -> None:
     """Dòng chữ cho biết mic có thu được giọng; tệp chỉ có xác suất."""
     vad = FakeVad()
-    speech = SpeechPipeline(
-        config.speech, mic, FakeWorker(None), None, None, VoiceMeter(mic, lambda: vad)
-    )
+    speech = SpeechPipeline(config.speech, mic, None, VoiceMeter(mic, lambda: vad))
     update = speech.update
 
     def feed(found, now) -> None:

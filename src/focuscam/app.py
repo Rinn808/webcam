@@ -5,13 +5,13 @@ import sqlite3
 import time
 from collections.abc import Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import cv2
 
-from .activity.states import ActivityResult
+from .activity.states import Activity, ActivityResult
 from .alerts.engine import ActivityObserver, AlertEngine, AlertRecord
 from .alerts.notifiers import OverlayNotifier
 from .analysis import AnalysisResult, FaceAnalysis
@@ -19,12 +19,14 @@ from .camera.latest import LatestCamera
 from .camera.stream import CameraStream
 from .clock import Clock, MonotonicClock
 from .detectors.base import Frame
+from .errors import code_of, explain
 from .files import atomic_write
 from .fps import FPSCounter
+from .resume import ResumeCard
 from .speech.pipeline import Caption, SpeechPipeline
-from .storage.journal import ActivityJournal
+from .storage.journal import ActivityJournal, Return
 from .storage.labels import HINT, KEYS, NAMES, TrueLabel
-from .storage.recording import Recorder
+from .storage.recording import AiLabel, Recorder
 from .storage.report import (
     describe,
     describe_alerts,
@@ -32,10 +34,13 @@ from .storage.report import (
     export_csv,
     summarize,
 )
+from .ui.data_screen import DataScreen
 from .ui.window import PreviewWindow
 from .utils.advisor import ProfileAdvisor
 from .utils.profiler import PROCESSING, PROFILER
 from .utils.quality import QualityController
+from .vision.companion import Companion
+from .vision.observer import Context, Observation
 
 logger = logging.getLogger(__name__)
 RECORDING = "Đang ghi số đo, không ghi hình hay tiếng. Bấm R để dừng."
@@ -61,15 +66,25 @@ class FocusCamApp:
     recordings: Path | None = None  # Thư mục cho phím R
     speech: SpeechPipeline | None = None
     save_transcripts: bool = False
+    ai: Companion | None = None
+    resume: ResumeCard | None = None
+    data: DataScreen | None = None  # Phím T
     _recorder: Recorder | None = field(default=None, init=False)
     _label: TrueLabel | None = field(default=None, init=False)
+    _ai_label: AiLabel | None = field(default=None, init=False)
+    _disabled: tuple[str, ...] = field(default=(), init=False)
 
     def __post_init__(self) -> None:
         if self.alerts is not None:
             self.observers.append(self.alerts)
             self.alerts.on_record = self._save_alert
+        if self.resume is not None:
+            self.observers.append(self.resume)
+            self.resume.on_return = self._save_return
         if self.speech is not None and self.save_transcripts:
             self.speech.on_caption = self._save_caption
+        if self.ai is not None:
+            self.ai.on_observation = self._save_observation
 
     def run(self, check_seconds: float | None = None) -> None:
         """Chạy đến khi thoát hoặc hết thời gian kiểm tra nhanh."""
@@ -79,6 +94,10 @@ class FocusCamApp:
                 cleanup.callback(self.analysis.close)
             if self.speech is not None:
                 cleanup.callback(self.speech.close)
+            if self.ai is not None:
+                cleanup.callback(self.ai.close)
+            if self.resume is not None:
+                cleanup.callback(self.resume.close)
             cleanup.callback(self.window.close)
             cleanup.callback(self.camera.close)
             self.camera.open()
@@ -114,10 +133,14 @@ class FocusCamApp:
                 if self.speech is not None:
                     with PROFILER.stage("speech"):
                         self.speech.update(result, now)
-                    key = key or self.speech.take_key()
+                if self.ai is not None:
+                    with PROFILER.stage("ai"):
+                        self.ai.update(frame, result, now, self._context(now))
                 self._control(key, now)
             elif self.speech is not None:
                 key = self.window.show(frame, rate, mic=self.speech.mic_state)
+                if key == "m":
+                    self.speech.toggle_mic(now)
             else:
                 key = self.window.show(frame, rate)
             if key == "f":
@@ -130,7 +153,8 @@ class FocusCamApp:
                 else:
                     logger.info("Chưa đủ khung hình để đo FPS.")
                 return
-            if key == "p":
+            wants_data = key == "t" and self.data is not None
+            if key == "p" or (wants_data and not paused):
                 paused = not paused
                 if paused:
                     ready = None  # Không giữ ảnh khi camera đã tắt
@@ -139,6 +163,8 @@ class FocusCamApp:
                     self._write(Recorder.gap)
                     if self.speech is not None:
                         self.speech.pause()
+                    if self.ai is not None:
+                        self.ai.interrupt()
                     self.camera.close()
                 else:
                     self.camera.open()
@@ -150,6 +176,23 @@ class FocusCamApp:
                         self.quality.reset()
                     if self.advisor is not None:
                         self.advisor.reset()
+            if wants_data and self._show_data(now):
+                return
+
+    def _show_data(self, now: float) -> bool:
+        """Camera đã tắt. True khi người dùng xóa hết hoặc gỡ, lúc đó app đóng lại."""
+        assert self.data is not None
+        current = self.journal.session if self.journal is not None else None
+        if not self.data.open(current):
+            return False
+        # Đóng mọi tệp đang ghi rồi mới xóa, và không ghi thêm báo cáo cuối phiên.
+        self._stop_recording()
+        journal, self.journal = self.journal, None
+        if journal is not None:
+            with suppress(sqlite3.Error):
+                journal.close(now)
+        self.data.finish()
+        return True
 
     def _read(self) -> Frame:
         with PROFILER.stage("camera"):
@@ -170,6 +213,9 @@ class FocusCamApp:
             banner = f"{RECORDING} Nhãn: {name}." if name else NO_LABEL
             if name and self.speech is not None:
                 banner = f"{banner} {self.speech.voice_text}."
+        # Thẻ có chỗ riêng: AlertEngine xóa banner của nó đúng lúc bạn quay lại.
+        if self.resume is not None:
+            banner = self.resume.text(now) or banner
         return self.window.show(
             frame,
             rate,
@@ -178,10 +224,18 @@ class FocusCamApp:
             banner=banner,
             caption=self.speech.caption(now) if self.speech else None,
             mic=self.speech.mic_state if self.speech else None,
+            meter=self.speech.meter(now) if self.speech else None,
+            ai=self.ai.text(now) if self.ai else None,
         )
 
+    def _context(self, now: float) -> Context:
+        if self.speech is None:
+            return Context()
+        meter = self.speech.meter(now)
+        return Context(meter.voice if meter else None, self.speech.heard(now))
+
     def _control(self, key: str, now: float) -> None:
-        if self.analysis is not None and key in ("c", "l", "p"):
+        if self.analysis is not None and key in ("c", "l", "p", "k"):
             self.analysis.handle_key(key)
         if self.alerts is not None and key == "s":
             self.alerts.snooze(now)
@@ -193,6 +247,10 @@ class FocusCamApp:
             self._label = KEYS[key]
         if self.speech is not None and key == "m":
             self.speech.toggle_mic(now)
+        if self.ai is not None and key == "a":
+            self.ai.ask()
+        if self.ai is not None and key == "c":
+            self.ai.interrupt()
 
     def _toggle_recording(self) -> None:
         if self._recorder is not None:
@@ -203,7 +261,7 @@ class FocusCamApp:
                 offset = time.time() - self.clock.now()
                 self._recorder = Recorder(self.recordings, offset)
             except OSError as exc:
-                logger.error("Không tạo được tệp ghi: %s", exc)
+                self._report("Không tạo được tệp ghi", exc)
 
     def _write(self, action: Callable[[Recorder], None]) -> None:
         if self._recorder is None:
@@ -211,7 +269,7 @@ class FocusCamApp:
         try:
             action(self._recorder)
         except OSError as exc:
-            logger.error("Ngừng ghi số đo: %s", exc)
+            self._report("Ngừng ghi số đo", exc)
             self._stop_recording()
 
     def _stop_recording(self) -> None:
@@ -238,6 +296,20 @@ class FocusCamApp:
             )
         if self.analysis is not None and self.analysis.scene_detector is not None:
             self.analysis.scene_detector.scale = self.quality.scale
+            disabled = self.analysis.scene_detector.disabled
+            if disabled != self._disabled and self.banner is not None:
+                self._disabled = disabled
+                self.banner.send(
+                    f"MDL-02: không nhận được {', '.join(disabled)}. "
+                    "Phần còn lại vẫn chạy, kết quả có thể kém hơn."
+                )
+
+    def _report(self, text: str, error: Exception) -> None:
+        """Lỗi không dừng ứng dụng: ghi lại và cho người dùng thấy mã."""
+        code = code_of(error)
+        logger.error("[%s] %s: %s", code, text, error)
+        if self.banner is not None:
+            self.banner.send(explain(code))
 
     def _guard(self, action: Callable[[ActivityJournal], object]) -> bool:
         # Lỗi ổ đĩa chỉ dừng nhật ký, không dừng camera.
@@ -246,20 +318,24 @@ class FocusCamApp:
         try:
             return bool(action(self.journal))
         except (sqlite3.Error, OSError) as exc:
-            logger.error("Ngừng ghi nhật ký: %s", exc)
+            self._report("Ngừng ghi nhật ký", exc)
             self.journal = None
             return False
 
     def _record(self, frame: Frame, result: AnalysisResult, now: float) -> None:
         voice = self.speech.voice if self.speech is not None else None
-        self._write(lambda recorder: recorder.write(result, now, self._label, voice))
+        ai, self._ai_label = self._ai_label, None
+        self._write(
+            lambda recorder: recorder.write(result, now, self._label, voice, ai)
+        )
         focus = result.focus
         activity = focus.activity if focus else None
         if focus is None or activity is None or result.baseline is None:
             self._notify(None, now)
             self._guard(ActivityJournal.interrupt)
             return
-        self._notify(activity.result, now)
+        # Quá tối thì không cảnh báo gì; nhật ký vẫn ghi Chưa xác định.
+        self._notify(None if result.conditions.dark else activity.result, now)
         if self.alerts is not None and self.alerts.paused:
             # Vắng quá lâu: không ghi phiên, camera vẫn chạy để biết khi nào quay lại.
             self._guard(ActivityJournal.interrupt)
@@ -277,12 +353,23 @@ class FocusCamApp:
     def _save_alert(self, record: AlertRecord) -> None:
         self._guard(lambda j: j.save_alert(record))
 
+    def _save_return(self, back: Return) -> None:
+        self._guard(lambda j: j.save_return(back))
+
     def _save_caption(self, caption: Caption) -> None:
         self._guard(
             lambda j: j.save_transcript(
-                caption.ts, caption.mode, caption.text, caption.confidence
+                caption.ts, "mic", caption.text, caption.confidence
             )
         )
+
+    def _save_observation(
+        self, seen: Observation, taken_at: float, rule: Activity | None
+    ) -> None:
+        self._ai_label = AiLabel(taken_at, seen.activity, seen.confidence)
+        if self.ai is not None and self.ai.hears and not self.save_transcripts:
+            seen = replace(seen, description="", evidence=())
+        self._guard(lambda j: j.save_suggestion(seen, taken_at, rule))
 
     def _snapshot(self, frame: Frame, activity: str) -> None:
         assert self.snapshots is not None

@@ -1,0 +1,3 @@
+# AI quan sát, cài vào .venv-ai bằng: python3 tasks.py install-ai
+# Không cài chung với requirements.txt vì cần OpenCV và NumPy bản khác.
+mlx-vlm==0.8.6 ; sys_platform == "darwin" and platform_machine == "arm64"

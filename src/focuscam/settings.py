@@ -11,19 +11,34 @@ from .activity.config import ActivitySettings, SensorSettings, activity_settings
 from .behavior.config import BehaviorSettings, ScoreSettings
 from .platform.config import PlatformSettings
 from .platform.paths import user_data_dir
-from .speech.config import LipSettings, SpeechModel, SpeechSettings, VadSettings
+from .speech.config import SpeechModel, SpeechSettings, VadSettings
 from .utils.one_euro import OneEuroSettings
-from .voice.config import CloneSettings, GeminiSettings, VoiceChoice, VoiceSettings
+from .vision.config import AiSettings
+from .voice.config import GeminiSettings, VoiceChoice, VoiceSettings
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = ROOT / "config" / "default.yaml"
 VOICE_PATH = ROOT / "config" / "voice.yaml"
+# Những gì tổ chức được đặt sẵn. Mục liên quan tới quyền riêng tư cố ý không có ở đây:
+# lưu ảnh, lưu lời nói, bật sẵn mic, đổi chỗ dữ liệu, màn hình đồng ý, khóa cập nhật.
+MANAGED_KEYS = {
+    "camera": {"index", "width", "height", "fps", "mirror", "permission_timeout_s"},
+    "preview": {"scale"},
+    "platform": {"camera", "notifier", "voice"},
+    "performance": {"profile"},
+    "speech": {"device"},
+    "resume": {"track_apps"},
+    "privacy": {"keep_days"},
+    "update": {"enabled"},
+}
 MAX_PANEL_EVENTS = 5
 BOX_STYLES = ("rect", "rotated", "cube3d")
 
 
 class SettingsError(ValueError):
     """Không thể đọc hoặc sử dụng cấu hình."""
+
+    code = "CFG-01"
 
 
 def _check_int(key: str, value: int, minimum: int = 1) -> None:
@@ -307,10 +322,102 @@ class EvaluationSettings:
 
     settle_s: float
     max_confusion: float
+    tuning_people: tuple[str, ...]
+    min_people: int
+    min_class_s: int
+    alert_tolerance_s: float
 
     def __post_init__(self) -> None:
-        _positive("evaluation.settle_s", self.settle_s)
-        _positive("evaluation.max_confusion", self.max_confusion)
+        for key in ("settle_s", "max_confusion", "alert_tolerance_s"):
+            _positive(f"evaluation.{key}", getattr(self, key))
+        for key in ("min_people", "min_class_s"):
+            _check_int(f"evaluation.{key}", getattr(self, key))
+
+
+@dataclass(frozen=True)
+class PrivacySettings:
+    """Thời hạn giữ dữ liệu và nơi nhớ lựa chọn đồng ý."""
+
+    keep_days: int
+    consent_path: Path
+
+    def __post_init__(self) -> None:
+        _check_int("privacy.keep_days", self.keep_days)
+
+
+@dataclass(frozen=True)
+class UpdateSettings:
+    """Nơi hỏi bản mới; trống thì không bao giờ ra mạng."""
+
+    enabled: bool
+    url: str
+    public_key: str
+    timeout_s: float
+    max_mb: int
+    test_timeout_s: float
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise ValueError("update.enabled phải là true hoặc false.")
+        _positive("update.timeout_s", self.timeout_s)
+        _positive("update.test_timeout_s", self.test_timeout_s)
+        _check_int("update.max_mb", self.max_mb)
+
+
+@dataclass(frozen=True)
+class SupportSettings:
+    """Nhật ký lỗi trên máy, dùng cho gói chẩn đoán."""
+
+    logs_dir: Path
+    log_kb: int
+
+    def __post_init__(self) -> None:
+        _check_int("support.log_kb", self.log_kb)
+
+
+@dataclass(frozen=True)
+class ConditionSettings:
+    """Ngưỡng ánh sáng và khẩu trang."""
+
+    dark_luma: float
+    light_luma: float
+    dark_s: float
+    backlight_ratio: float
+    mask_color: float
+    bare_color: float
+    mask_lips: float
+    bare_lips: float
+    mask_s: float
+    mask_interval_s: float
+
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            _positive(f"conditions.{field.name}", getattr(self, field.name))
+        for low, high in (
+            ("dark_luma", "light_luma"),
+            ("bare_color", "mask_color"),
+            ("mask_lips", "bare_lips"),
+        ):
+            if getattr(self, low) >= getattr(self, high):
+                raise ValueError(f"conditions.{low} phải nhỏ hơn conditions.{high}")
+
+
+@dataclass(frozen=True)
+class ResumeSettings:
+    """Thẻ "Đang làm dở" khi quay lại sau lúc rời đi lâu."""
+
+    track_apps: bool
+    poll_s: float
+    away_s: float
+    card_s: float
+    steady_s: float
+
+    def __post_init__(self) -> None:
+        # "false" trong dấu nháy vẫn là đúng với Python và sẽ ghi tên ứng dụng.
+        if type(self.track_apps) is not bool:
+            raise ValueError("resume.track_apps phải là true hoặc false")
+        for key in ("poll_s", "away_s", "card_s", "steady_s"):
+            _positive(f"resume.{key}", getattr(self, key))
 
 
 @dataclass(frozen=True)
@@ -337,13 +444,19 @@ class Settings:
     voice: VoiceSettings
     evaluation: EvaluationSettings
     mouth: MouthSettings
+    ai: AiSettings
+    resume: ResumeSettings
+    conditions: ConditionSettings
+    privacy: PrivacySettings
+    support: SupportSettings
+    update: UpdateSettings
 
 
 def load_voice(path: Path = VOICE_PATH) -> VoiceSettings:
     """Đọc voice.yaml; mục riêng của gemini nằm cạnh giọng của nó cho dễ sửa."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        clone, gemini = data.pop("clone"), data["engines"]["gemini"]
+        gemini = data["engines"]["gemini"]
         options = {k: gemini.pop(k) for k in GeminiSettings.__annotations__}
         options["preview"] = tuple(options["preview"])
         return VoiceSettings(
@@ -355,10 +468,6 @@ def load_voice(path: Path = VOICE_PATH) -> VoiceSettings:
             },
             gemini=GeminiSettings(**options),
             preview_dir=ROOT / data.pop("preview_dir"),
-            clone=CloneSettings(
-                ROOT / clone["sample"] if clone["sample"] else None, clone["consent"]
-            ),
-            compare=tuple(VoiceChoice(**choice) for choice in data.pop("compare")),
             **data,
         )
     except (
@@ -384,15 +493,50 @@ def _performance(data: dict[str, Any], storage: Path) -> PerformanceSettings:
     return PerformanceSettings(**section, names=tuple(profiles))
 
 
-def load_settings(path: Path = DEFAULT_PATH) -> Settings:
+def _apply_managed(data: dict[str, Any], path: Path) -> None:
+    """Chồng cấu hình của tổ chức lên mặc định; mục ngoài danh sách là lỗi."""
+    preset = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if preset is None:
+        return
+    if not isinstance(preset, dict):
+        raise ValueError("Tệp phải gồm các mục, ví dụ camera: {index: 1}.")
+    longest = data["privacy"]["keep_days"]
+    for section, values in preset.items():
+        if not isinstance(values, dict):
+            raise ValueError(f"{section} phải gồm các mục con.")
+        if extra := values.keys() - MANAGED_KEYS.get(section, frozenset()):
+            names = ", ".join(f"{section}.{key}" for key in sorted(map(str, extra)))
+            raise ValueError(f"Tổ chức không được đặt {names}.")
+        data[section].update(values)
+    _check_int("privacy.keep_days", data["privacy"]["keep_days"])
+    if data["privacy"]["keep_days"] > longest:
+        raise ValueError(f"privacy.keep_days không được quá {longest}.")
+    if not isinstance(data["resume"]["track_apps"], bool):
+        raise ValueError("resume.track_apps phải là true hoặc false.")
+
+
+def read_config(
+    path: Path = DEFAULT_PATH, managed: Path | None = None
+) -> dict[str, Any]:
+    """Nội dung cấu hình chưa đổi đường dẫn."""
+    data: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if managed is not None and managed.exists():
+        _apply_managed(data, managed)
+    return data
+
+
+def load_settings(path: Path = DEFAULT_PATH, managed: Path | None = None) -> Settings:
     """Báo tên tệp khi YAML bị thiếu, sai cú pháp hoặc không hợp lệ."""
     voice = load_voice()
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = read_config(path, managed)
         custom = data["storage"]["data_dir"]
         storage = ROOT / custom if custom else user_data_dir()
         performance = _performance(data, storage)
         data["face"]["model_path"] = ROOT / data["face"]["model_path"]
+        consent = storage / data["privacy"]["consent_path"]
+        data["privacy"]["consent_path"] = consent
+        data["support"]["logs_dir"] = storage / data["support"]["logs_dir"]
         data["calibration"]["path"] = storage / data["calibration"]["path"]
         for key in ("pose_path", "hand_path", "object_path"):
             data["sensors"][key] = ROOT / data["sensors"][key]
@@ -412,13 +556,14 @@ def load_settings(path: Path = DEFAULT_PATH) -> Settings:
                 for part, values in data["primary_person"]["filter"].items()
             }
         )
-        speech, lips = data["speech"], data["speech"].pop("lips")
+        speech = data["speech"]
         speech["models"] = tuple(
             SpeechModel(**{**model, "path": ROOT / model["path"]})
             for model in speech["models"]
         )
-        for key in ("data_dir", "model_path"):
-            lips[key] = storage / lips[key]
+        if data["ai"]["provider"] is False:  # YAML đọc off không có nháy là false
+            data["ai"]["provider"] = "off"
+        data["ai"]["local_path"] = ROOT / data["ai"]["local_path"]
         vad = speech.pop("vad")
         vad["model_path"] = ROOT / vad["model_path"]
         return Settings(
@@ -438,12 +583,24 @@ def load_settings(path: Path = DEFAULT_PATH) -> Settings:
             journal=JournalSettings(**data["journal"]),
             quality=QualitySettings(**data["quality"]),
             performance=performance,
-            speech=SpeechSettings(
-                **speech, vad=VadSettings(**vad), lips=LipSettings(**lips)
-            ),
+            speech=SpeechSettings(**speech, vad=VadSettings(**vad)),
             voice=voice,
-            evaluation=EvaluationSettings(**data["evaluation"]),
+            evaluation=EvaluationSettings(
+                **{
+                    **data["evaluation"],
+                    "tuning_people": tuple(data["evaluation"]["tuning_people"]),
+                }
+            ),
             mouth=MouthSettings(**data["mouth"]),
+            ai=AiSettings(**data["ai"]),
+            resume=ResumeSettings(**data["resume"]),
+            conditions=ConditionSettings(**data["conditions"]),
+            privacy=PrivacySettings(**data["privacy"]),
+            support=SupportSettings(**data["support"]),
+            update=UpdateSettings(**data["update"]),
         )
     except (OSError, yaml.YAMLError, TypeError, KeyError, ValueError) as exc:
-        raise SettingsError(f"Kiểm tra cấu hình {path}: {exc}") from exc
+        files = str(path)
+        if managed is not None and managed.exists():
+            files = f"{managed} (của tổ chức) rồi {path}"
+        raise SettingsError(f"Kiểm tra cấu hình {files}: {exc}") from exc

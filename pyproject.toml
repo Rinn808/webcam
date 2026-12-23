@@ -24,6 +24,7 @@ ignore = ["D105", "D107", "ANN401"]
 "tests/*" = ["D1", "ANN"]
 "scripts/*" = ["E402"]
 "tests/test_tasks.py" = ["D1", "ANN", "E402"]
+"tests/conftest.py" = ["D1", "ANN", "E402"]
 
 [tool.mypy]
 files = ["main.py", "tasks.py", "download_model.py", "scripts", "src"]

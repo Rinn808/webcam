@@ -51,6 +51,8 @@ class CommandNotifier(BaseNotifier):
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                # Bản cài trên Windows không có console nên mỗi lệnh sẽ chớp cửa sổ đen.
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except OSError as exc:
             logger.warning("Không chạy được %s: %s", args[0], exc)

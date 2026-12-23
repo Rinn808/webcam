@@ -6,8 +6,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from ..activity.states import Activity
 from ..analysis import AnalysisResult
 from ..calibration.session import Baseline
+from ..conditions import CLEAR, Conditions
 from ..detectors.observations import Hand, ObjectBox, Pose, Scene
 from ..features.extractor import FrameFeatures
 from .labels import TrueLabel
@@ -18,6 +20,17 @@ READABLE = (1, 2)
 
 class RecordingError(ValueError):
     """Tệp ghi không đọc được hoặc sai định dạng."""
+
+    code = "DAT-03"
+
+
+@dataclass(frozen=True)
+class AiLabel:
+    """Nhãn gợi ý của AI; ts là lúc chụp ảnh, sớm hơn dòng chứa nó."""
+
+    ts: float
+    activity: Activity
+    confidence: float
 
 
 @dataclass(frozen=True)
@@ -32,6 +45,8 @@ class Entry:
     label: TrueLabel | None = None  # Người dùng bấm phím số lúc ghi
     voice: float | None = None  # Xác suất có giọng người; None khi mic tắt
     others: int = 0  # Số người khác trong khung; chỉ số đếm, không có vị trí
+    ai: AiLabel | None = None  # Chỉ có ở khung vừa nhận câu trả lời
+    conditions: Conditions = CLEAR
 
 
 @dataclass(frozen=True)
@@ -61,6 +76,7 @@ class Recorder:
         now: float,
         label: TrueLabel | None = None,
         voice: float | None = None,
+        ai: AiLabel | None = None,
     ) -> None:
         """Chỉ ghi đầu vào; nhãn và điểm được tính lại khi phát."""
         entry = Entry(
@@ -72,11 +88,17 @@ class Recorder:
             label,
             None if voice is None else round(voice, 3),
             result.others,
+            ai,
+            result.conditions,
         )
         data = asdict(entry)
+        if entry.conditions == CLEAR:
+            del data["conditions"]
         if label is TrueLabel.ABSENT:
             # Bộ đọc cũ chỉ biết nhãn 0 đến 6 và bỏ qua khóa lạ ở cấp dòng.
             data.update(label=TrueLabel.OTHER, away=True)
+        elif label in (TrueLabel.USING_PHONE, TrueLabel.SLEEPING):
+            data.update(label=TrueLabel.OTHER, truth=label)
         self._line(data)
 
     def gap(self) -> None:
@@ -110,7 +132,8 @@ def _entry(data: dict[str, Any] | None) -> Entry | None:
     if data is None:
         return None
     features, scene, baseline = data["features"], data["scene"], data["baseline"]
-    label, voice = data.get("label"), data.get("voice")
+    label = data.get("truth", data.get("label"))
+    voice, ai = data.get("voice"), data.get("ai")
     if data.get("away"):
         label = TrueLabel.ABSENT
     return Entry(
@@ -123,6 +146,9 @@ def _entry(data: dict[str, Any] | None) -> Entry | None:
         label=TrueLabel(label) if label is not None else None,
         voice=None if voice is None else float(voice),
         others=int(data.get("others", 0)),
+        ai=ai
+        and AiLabel(float(ai["ts"]), Activity(ai["activity"]), float(ai["confidence"])),
+        conditions=Conditions(**data.get("conditions", {})),
     )
 
 

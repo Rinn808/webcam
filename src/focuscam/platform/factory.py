@@ -1,20 +1,29 @@
 """Nơi duy nhất kiểm tra sys.platform."""
 
 import logging
+import platform
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib.util import find_spec
+from pathlib import Path
 from shutil import which
 
 import cv2
 
 from ..alerts.notifiers import BaseNotifier, CommandNotifier
-from .base import AudioPlayer, CameraBackend, Permissions, PlatformError
+from . import macos, windows
+from .base import AudioPlayer, CameraBackend, Desktop, Permissions, PlatformError
 from .common import PlyerNotifier, SoundDevicePlayer
 from .config import PlatformSettings
-from .macos import MacPermissions, OsascriptNotifier, SayVoice
-from .windows import Sapi5Voice, ToastNotifier, WindowsPermissions, display_scale
+from .macos import MacDesktop, MacPermissions, OsascriptNotifier, SayVoice
+from .windows import (
+    Sapi5Voice,
+    ToastNotifier,
+    WindowsDesktop,
+    WindowsPermissions,
+    display_scale,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +53,10 @@ class _System:
     voice: str
     engines: tuple[str, ...]  # Bộ nhận dạng giọng nói, ưu tiên trước
     display_scale: Callable[[int, int], float]
+    desktop: Callable[[], Desktop]
+    package: str  # Tên gói trong bản kê cập nhật
+    install_update: Callable[[Path, Path, float], None]
+    uninstall: Callable[[Path], None] | None  # None: gỡ trong cài đặt của hệ điều hành
 
 
 _SYSTEMS = {
@@ -55,6 +68,10 @@ _SYSTEMS = {
         "say",
         ("mlx", "faster"),
         lambda width, height: 1.0,  # macOS tự phóng cửa sổ trên màn hình Retina
+        MacDesktop,
+        "macos-arm64",
+        macos.install_update,
+        macos.uninstall,
     ),
     "win32": _System(
         WindowsPermissions,
@@ -64,6 +81,10 @@ _SYSTEMS = {
         "sapi5",
         ("faster",),
         display_scale,
+        WindowsDesktop,
+        "windows-x64",
+        windows.install_update,
+        None,
     ),
 }
 
@@ -79,6 +100,10 @@ class PlatformServices:
     voice_name: str
     engines: tuple[str, ...]
     display_scale: Callable[[int, int], float]
+    desktop: Callable[[], Desktop]
+    package: str
+    install_update: Callable[[Path, Path, float], None]
+    uninstall: Callable[[Path], None] | None
 
     def notifier(self, title: str) -> BaseNotifier:
         """Kênh thông báo của hệ điều hành."""
@@ -113,4 +138,13 @@ def get_platform_services(config: PlatformSettings) -> PlatformServices:
         voice,
         system.engines,
         system.display_scale,
+        system.desktop,
+        system.package,
+        system.install_update,
+        system.uninstall,
     )
+
+
+def system_name() -> str:
+    """Tên và phiên bản hệ điều hành cho gói chẩn đoán."""
+    return platform.platform()

@@ -24,7 +24,7 @@ class FaceDetection:
     eye_blink_right: float | None
     jaw_open: float | None
     mouth_smile: float | None = None
-    mouth_shapes: tuple[float, ...] = ()  # Mọi hệ số jaw* và mouth*, cho đọc môi
+    mouth_shapes: tuple[float, ...] = ()  # Mọi hệ số jaw* và mouth*
 
 
 class FaceDetector:

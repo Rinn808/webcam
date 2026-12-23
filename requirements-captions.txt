@@ -1,0 +1,5 @@
+# Phụ đề Whisper, cài thêm vào .venv bằng: python3 tasks.py install-captions
+huggingface_hub==2.8.0
+mlx-whisper==0.4.3 ; sys_platform == "darwin"
+torch==2.16.0 ; sys_platform == "darwin"  # mlx-whisper kéo theo, khóa phiên bản ở đây
+faster-whisper==1.2.1 ; sys_platform == "win32"

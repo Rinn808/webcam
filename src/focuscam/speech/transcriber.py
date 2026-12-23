@@ -9,11 +9,12 @@ from typing import Any
 
 import numpy as np
 
-from ..model import HELP, ModelError
+from ..model import ModelError
 from ..platform.accelerator import whisper_device
 from .config import SpeechModel
 from .microphone import RATE, Audio
 
+HELP = "Chạy: python3 tasks.py install-captions"
 NO_SPEECH = 0.6  # Đo được: lời nói dưới 0,4 và tiếng ồn trên 0,85
 
 
@@ -114,4 +115,4 @@ def load_transcriber(
             return ENGINES[model.engine](model.path, language).transcribe
         except ImportError as exc:
             missing = exc
-    raise ModelError(f"Chưa cài thư viện nhận dạng giọng nói. {missing}")
+    raise ModelError(f"Chưa cài thư viện nhận dạng giọng nói ({missing}). {HELP}")

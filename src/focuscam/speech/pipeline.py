@@ -1,24 +1,17 @@
-"""Ghép micro, môi và bộ nhận dạng thành phụ đề."""
+"""Ghép micro, bộ nhận giọng và bộ nhận dạng thành phụ đề."""
 
 import logging
-from collections import deque
 from collections.abc import Callable
 from concurrent.futures import BrokenExecutor, Future
 from dataclasses import dataclass
-from math import exp
-from typing import Any
-
-from numpy.typing import NDArray
+from typing import Any, NamedTuple
 
 from ..analysis import AnalysisResult
 from ..behavior.states import BehaviorState
-from ..lipread.commands import LipCommands
-from ..lipread.features import LipFrame, LipVector, motion, resample
-from ..lipread.reader import LipWord
+from ..errors import explain
 from .config import SpeechSettings
-from .microphone import SILENCE, Microphone, MicState
-from .mode_selector import Mode, select_mode
-from .segmenter import Segment, Segmenter
+from .microphone import METER_BARS, Audio, MicMeter, Microphone, MicState
+from .segmenter import Segmenter
 from .transcriber import Transcript
 from .vad import VoiceMeter
 from .worker import Worker
@@ -26,22 +19,25 @@ from .worker import Worker
 logger = logging.getLogger(__name__)
 MAX_PENDING = 3  # Máy không theo kịp thì bỏ câu mới thay vì trễ dần
 LISTENING = "[mic] đang nghe…"
+NO_VAD = explain("MDL-03")
+CAPTIONS_OFF = "Phụ đề gặp lỗi, đã tắt. Tắt và bật lại mic để thử lại."
+
+
+class Job(NamedTuple):
+    """Một đoạn đang chờ nhận dạng."""
+
+    ts: float
+    future: Future[Any]
+    bonus: float = 0.0  # Điểm cộng khi so với min_confidence
 
 
 @dataclass(frozen=True)
 class Caption:
-    """Một câu hoặc một từ đã nhận ra, ts là lúc bắt đầu nói."""
+    """Một câu đã nhận ra, ts là lúc bắt đầu nói."""
 
-    mode: Mode
     text: str
     confidence: float
     ts: float
-
-    @property
-    def label(self) -> str:
-        """Dòng phụ đề có nhãn nguồn."""
-        source = f" {self.confidence:.0%}" if self.mode is Mode.LIPS else ""
-        return f"[{self.mode}{source}] {self.text}"
 
 
 class SpeechPipeline:
@@ -51,35 +47,44 @@ class SpeechPipeline:
         self,
         config: SpeechSettings,
         mic: Microphone,
-        voice: Worker[Transcript],
-        lips: Worker[LipWord | None] | None,
-        commands: LipCommands | None,
+        captions: Worker[Transcript] | None,  # None: mic chỉ dùng để nhận giọng
         meter: VoiceMeter | None = None,
     ) -> None:
         self._config = config
         self._mic = mic
-        self._workers = {Mode.MIC: voice, Mode.LIPS: lips}
-        self._commands = commands
+        self._captions = captions
+        self._ready = False  # Bộ nhận dạng đã được khởi động và chưa hỏng
         self._meter = meter
-        word = config.lips
         self._voice = Segmenter(
             config.pre_roll_s, config.hold_s, config.min_s, config.max_s
         )
-        self._words = Segmenter(word.pad_s, word.hold_s, word.min_s, word.max_s)
-        self._frames: deque[LipFrame] = deque()
-        self._pending: list[tuple[Mode, float, Future[Any]]] = []
-        self._ambient = SILENCE
-        self._last: float | None = None
+        self._pending: list[Job] = []
         self._text: str | None = None
+        self._said: Caption | None = None
         self._until = 0.0
-        self._key = ""
+        self._paused = False
         self._resume_mic = False
+        self._talked = False  # Đoạn đang mở có nhãn TALKING
+        self._warned = False
+        self.speaking: Callable[[], bool] = lambda: False  # App đang đọc câu nhắc
         self.on_caption: Callable[[Caption], None] | None = None
 
     @property
     def mic_state(self) -> MicState:
         """Biểu tượng micro trên thanh tiêu đề."""
+        if self._paused and self._resume_mic:
+            return MicState.WAITING
         return self._mic.state
+
+    def meter(self, now: float) -> MicMeter | None:
+        """Vạch âm lượng từ quiet_dbfs đến 0 dBFS; None khi mic không bật."""
+        if not self._mic.on:
+            return None
+        bars = round(METER_BARS * (1 - self._level(now) / self._config.quiet_dbfs))
+        return MicMeter(min(METER_BARS, max(0, bars)), self._voiced)
+
+    def _level(self, now: float) -> float:
+        return self._mic.level(now - self._config.level_s, now)
 
     @property
     def voice(self) -> float | None:
@@ -93,138 +98,117 @@ class SpeechPipeline:
             return "Mic tắt, bấm M"
         if self.voice is None:
             return "Chưa đo được giọng"
-        return "Có giọng" if self.voice >= self._config.vad.threshold else "Không giọng"
+        return "Có giọng" if self._voiced else "Không giọng"
+
+    @property
+    def _voiced(self) -> bool:
+        return self.voice is not None and self.voice >= self._config.vad.threshold
 
     def start(self, now: float) -> None:
-        """Nạp bộ đọc môi, bật micro nếu cấu hình yêu cầu."""
-        self._load(Mode.LIPS, now)
+        """Bật micro nếu cấu hình yêu cầu."""
         if self._config.mic_on_start:
             self.toggle_mic(now)
 
     def toggle_mic(self, now: float) -> None:
-        """Phím M."""
+        """Phím M; lúc tạm dừng thì chỉ hẹn cho lần chạy lại."""
+        if self._paused:
+            self._resume_mic = not self._resume_mic
+            return
         self._voice.reset()
         if self._meter is not None:
             self._meter.reset()
         if self._mic.state in (MicState.ON, MicState.OPENING):
             self._mic.close()
             return
-        self._load(Mode.MIC, now)
-        self._ambient = SILENCE
+        if self._captions is not None:
+            loading = self._captions.start()
+            if loading is not None:
+                self._pending.append(Job(now, loading))
+            self._ready = True
         self._mic.open()
-
-    def _load(self, mode: Mode, now: float) -> None:
-        worker = self._workers[mode]
-        loading = worker.start() if worker is not None else None
-        if loading is not None:
-            self._pending.append((mode, now, loading))
 
     def update(self, result: AnalysisResult, now: float) -> None:
         """Nhận số đo của khung vừa phân tích."""
-        ready = result.baseline is not None and result.focus is not None
         talking = (
-            ready
+            result.baseline is not None
             and result.focus is not None
             and result.focus.result.state == BehaviorState.TALKING
         )
+        self._mic.check(now)
         if self._meter is not None:
             self._meter.update(now)
+            if self._ready and self._meter.failed and not self._warned:
+                self._warned = True
+                self._show(NO_VAD, now)
         self._listen(talking, now)
-        self._read_lips(result.lips if ready else None, now)
         self._collect(now)
-        self._last = now
 
     def _listen(self, talking: bool, now: float) -> None:
-        if not self._mic.on:
+        if not (self._mic.on and self._ready):
             self._voice.reset()
             return
-        level = self._mic.level(now - self._config.level_s, now)
-        if not talking and self._last is not None:
-            weight = exp(-(now - self._last) / self._config.ambient_s)
-            self._ambient = weight * self._ambient + (1 - weight) * level
-        mode = select_mode(True, level, self._ambient, self._config)
+        speaking = self.speaking()
         # Nhãn TALKING tắt trễ vài giây, nên chốt câu theo cả độ lớn âm thanh.
-        segment = self._voice.update(talking and mode is Mode.MIC, now)
+        heard = self._level(now) >= self._config.quiet_dbfs
+        active = heard and not speaking and self._triggered(talking)
+        segment = self._voice.update(active, now, stop=speaking)
+        if speaking:
+            self._voice.skip_before(now)
+        talked = self._talked or talking
+        self._talked = talked and self._voice.active
         if segment is None:
             return
         audio = self._mic.read(segment.start, segment.end)
-        self._submit(Mode.MIC, segment.start, audio, now)
+        bonus = self._config.talking_bonus if talked else 0.0
+        self._submit(segment.start, audio, bonus, now)
 
-    def _submit(self, mode: Mode, ts: float, item: NDArray[Any], now: float) -> None:
-        worker = self._workers[mode]
-        if worker is None:
-            return
-        if sum(m is mode for m, _, _ in self._pending) >= MAX_PENDING:
-            logger.warning("Nhận dạng [%s] không theo kịp, bỏ một đoạn.", mode)
+    def _triggered(self, talking: bool) -> bool:
+        trigger = self._config.trigger
+        if trigger == "talking" or self._meter is None or self._meter.failed:
+            return talking
+        return self._voiced and (talking or trigger == "vad")
+
+    def _submit(self, ts: float, audio: Audio, bonus: float, now: float) -> None:
+        assert self._captions is not None
+        if len(self._pending) >= MAX_PENDING:
+            logger.warning("Phụ đề không theo kịp, bỏ một câu.")
             return
         try:
-            self._pending.append((mode, ts, worker.submit(item)))
+            self._pending.append(Job(ts, self._captions.submit(audio), bonus))
         except BrokenExecutor as exc:  # Tiến trình con đã chết
-            self._fail(mode, exc, now)
-
-    def _read_lips(self, vector: LipVector | None, now: float) -> None:
-        lips = self._config.lips
-        if vector is None:
-            self._words.reset()
-            self._frames.clear()
-            return
-        self._frames.append(LipFrame(now, vector))
-        oldest = now - lips.max_s - lips.pad_s - lips.hold_s
-        while self._frames[0].time < oldest:
-            self._frames.popleft()
-        moving = motion(self._frames, lips.motion_window_s) >= lips.motion_speed
-        segment = self._words.update(moving, now)
-        # Đoạn bị cắt là câu dài, không phải một từ trong bộ từ cố định.
-        if segment is None or segment.cut or self._heard(segment):
-            return
-        frames = [f for f in self._frames if segment.start <= f.time <= segment.end]
-        self._submit(Mode.LIPS, segment.start, resample(frames, lips.frames), now)
-
-    def _heard(self, segment: Segment) -> bool:
-        on = self._mic.on
-        level = self._mic.level(segment.start, segment.end) if on else SILENCE
-        return select_mode(on, level, self._ambient, self._config) is Mode.MIC
+            self._fail(exc, now)
 
     def _collect(self, now: float) -> None:
-        for job in [j for j in self._pending if j[2].done()]:
+        for job in [j for j in self._pending if j.future.done()]:
             if job not in self._pending:
-                continue  # _fail đã bỏ các đoạn cùng chế độ
+                continue  # _fail đã bỏ mọi đoạn
             self._pending.remove(job)
-            mode, ts, future = job
             try:
-                found = future.result()
+                found = job.future.result()
             except Exception as exc:  # Lỗi của tiến trình nền không được dừng camera
-                self._fail(mode, exc, now)
+                self._fail(exc, now)
                 continue
-            if found is not None:  # None: nạp model xong hoặc từ bị từ chối
-                self._accept(Caption(mode, found.text, found.confidence, ts), now)
+            if found is None or not found.text:  # None: nạp model xong
+                continue
+            if found.confidence + job.bonus >= self._config.min_confidence:
+                self._emit(Caption(found.text, found.confidence, job.ts), now)
 
-    def _accept(self, caption: Caption, now: float) -> None:
-        if caption.mode is Mode.MIC:
-            if caption.text and caption.confidence >= self._config.min_confidence:
-                self._emit(caption, now)
-            return
-        self._emit(caption, now)
-        if self._commands is not None:
-            self._key = self._commands.key(caption.text, now)
-
-    def _fail(self, mode: Mode, exc: Exception, now: float) -> None:
-        logger.error("Dừng nhận dạng [%s]: %s", mode, exc)
-        worker = self._workers[mode]
-        if worker is not None:
-            worker.close()
-        if mode is Mode.MIC:
-            self._mic.close()
-        else:
-            self._workers[mode] = None
-        self._pending = [j for j in self._pending if j[0] is not mode]
-        self._show(f"[{mode}] gặp lỗi, đã tắt. Xem chi tiết ở Terminal.", now)
+    def _fail(self, exc: Exception, now: float) -> None:
+        """Chỉ tắt phụ đề; mic vẫn chạy để nhận giọng."""
+        logger.error("Dừng phụ đề: %s", exc)
+        self._ready = False
+        if self._captions is not None:
+            self._captions.close()
+        self._pending.clear()
+        self._voice.reset()
+        self._show(CAPTIONS_OFF, now)
 
     def _show(self, text: str, now: float) -> None:
         self._text, self._until = text, now + self._config.caption_s
 
     def _emit(self, caption: Caption, now: float) -> None:
-        self._show(caption.label, now)
+        self._show(f"[mic] {caption.text}", now)
+        self._said = caption
         if self.on_caption is not None:
             self.on_caption(caption)
 
@@ -232,32 +216,32 @@ class SpeechPipeline:
         """Dòng phụ đề đang hiện, tự ẩn sau caption_s giây."""
         if now < self._until:
             return self._text
+        if self._mic.problem is not None:
+            return self._mic.problem
         return LISTENING if self._voice.active else None
 
-    def take_key(self) -> str:
-        """Phím tương ứng lệnh môi vừa nhận, mỗi lệnh trả đúng một lần."""
-        key, self._key = self._key, ""
-        return key
+    def heard(self, now: float) -> str | None:
+        """Câu micro vừa nghe, chỉ trong lúc phụ đề còn hiện."""
+        return self._said.text if self._said and now < self._until else None
 
     def pause(self) -> None:
         """Tạm dừng thì tắt cả micro."""
+        self._paused = True
         self._resume_mic = self._mic.state in (MicState.ON, MicState.OPENING)
-        self._mic.close()
+        if self._resume_mic:  # Mic đang lỗi thì giữ lý do trên màn hình
+            self._mic.close()
         self._voice.reset()
         if self._meter is not None:
             self._meter.reset()
-        self._words.reset()
-        self._frames.clear()
-        self._last = None
 
     def resume(self, now: float) -> None:
-        """Bật lại micro nếu trước lúc tạm dừng đang bật."""
+        """Bật lại micro nếu trước lúc tạm dừng đang bật, hoặc đã hẹn bằng phím M."""
+        self._paused = False
         if self._resume_mic:
             self.toggle_mic(now)
 
     def close(self) -> None:
         """Nhả micro và dừng tiến trình nhận dạng."""
         self._mic.close()
-        for worker in self._workers.values():
-            if worker is not None:
-                worker.close()
+        if self._captions is not None:
+            self._captions.close()

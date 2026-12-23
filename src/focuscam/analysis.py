@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING
 from .behavior.monitor import BehaviorMonitor, FocusStatus
 from .calibration.session import Baseline, Calibrator
 from .calibration.storage import CalibrationStore
+from .conditions import CLEAR, ConditionMonitor, Conditions
 from .detectors.base import Detector, Frame
 from .detectors.observations import Box, Scene, Sighting
 from .detectors.ownership import whole_scene
 from .detectors.primary_person import PrimaryTracker
 from .detectors.scene import SceneDetector, with_face
 from .features.extractor import FeatureExtractor, FrameFeatures
-from .lipread.features import LipVector, lip_vector
 from .utils.profiler import PROFILER
 
 if TYPE_CHECKING:
@@ -36,11 +36,11 @@ class AnalysisResult:
     save_failed: bool
     focus: FocusStatus | None = None
     scene: Scene | None = None
-    lips: LipVector | None = None
     facing: bool = True  # False: chưa nhìn thẳng nên việc lấy mốc đang chờ
     frame_id: int = 0  # Thứ tự của ảnh đã sinh ra kết quả này
     others: int = 0  # Số người khác trong khung; 0 khi một mình
     other_faces: tuple[Box, ...] = ()  # Mặt người khác ở lần quét gần nhất
+    conditions: Conditions = CLEAR
 
 
 @dataclass
@@ -56,6 +56,7 @@ class FaceAnalysis:
     monitor: BehaviorMonitor | None = None
     scene_detector: SceneDetector | None = None
     tracker: PrimaryTracker | None = None  # None: coi mọi thứ là của người dùng
+    conditions: ConditionMonitor | None = None  # None: luôn coi là đủ sáng
 
     def process(self, frame: Frame, now: float) -> AnalysisResult:
         """Phân tích ảnh và ghi mốc một lần sau mỗi đợt hiệu chuẩn."""
@@ -84,8 +85,12 @@ class FaceAnalysis:
             scene = with_face(scene, face.points, width, height)
         with PROFILER.stage("features"):
             features = self.extractor.extract(face, width, height)
-            baseline = self.calibration.update(features, now)
-            lips = lip_vector(face.points, face.mouth_shapes) if face else None
+            seen = CLEAR
+            if self.conditions is not None:
+                points = None if face is None else face.points
+                seen = self.conditions.update(frame, points, now)
+            # Mốc lấy lúc quá tối sẽ sai cho cả phiên nên chờ đủ sáng.
+            baseline = self.calibration.update(None if seen.dark else features, now)
         if baseline is not None:
             self._save(baseline)
         focus = None
@@ -98,6 +103,7 @@ class FaceAnalysis:
                     self.calibration.baseline,
                     scene,
                     bool(other_faces),
+                    seen,
                 )
         return AnalysisResult(
             features,
@@ -108,10 +114,10 @@ class FaceAnalysis:
             self.save_failed,
             focus,
             scene,
-            lips,
             self.calibration.facing,
             others=others,
             other_faces=other_faces,
+            conditions=seen,
         )
 
     def _restart_if_lost(self, tracker: PrimaryTracker, now: float) -> None:
@@ -139,6 +145,10 @@ class FaceAnalysis:
             self.scene_detector.reset()
         if key in ("c", "p") and self.tracker is not None:
             self.tracker.restart()
+        if key in ("c", "p") and self.conditions is not None:
+            self.conditions.reset()
+        if key == "k" and self.conditions is not None:
+            self.conditions.toggle_mask()
         if key == "c":
             self.calibration.restart()
             self.save_failed = False

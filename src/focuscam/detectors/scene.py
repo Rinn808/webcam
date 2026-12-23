@@ -1,8 +1,11 @@
 """Điều phối ba detector bổ sung mà không xếp hàng ảnh cũ."""
 
+import logging
+from collections.abc import Callable
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import replace
+from typing import Generic, TypeVar
 
 from ..activity.config import SensorSettings
 from ..features.geometry import Points
@@ -11,6 +14,10 @@ from ..settings import PrimarySettings
 from ..utils.profiler import PROFILER
 from .base import Detector, Frame
 from .observations import Hand, ObjectBox, Pose, Scene, Sighting, face_box
+
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+BODY, HANDS, OBJECTS = "dáng người", "bàn tay", "đồ vật"
 
 
 def with_face(scene: Scene, points: Points, width: int, height: int) -> Scene:
@@ -47,6 +54,13 @@ class SceneDetector:
         )
         self._pending: Future[tuple[ObjectBox, ...] | None] | None = None
         self.reset()
+
+    @property
+    def disabled(self) -> tuple[str, ...]:
+        """Tên các phần đã tắt vì model hỏng, không trùng nhau."""
+        models = (self.pose, self.hand, self.objects, *(self.crowd or ()))
+        names = (m.name for m in models if isinstance(m, Spare) and m.broken)
+        return tuple(dict.fromkeys(names))
 
     def reset(self) -> None:
         """Loại cả kết quả đang chạy dở trước khi tạm dừng."""
@@ -111,25 +125,70 @@ class SceneDetector:
         self.reset()
 
 
-def build_scene(config: SensorSettings, primary: PrimarySettings) -> SceneDetector:
-    """Nếu thiếu model nào, đóng luôn các model đã mở thành công."""
-    from .hand import HandDetector
-    from .object import ObjectDetector
-    from .pose import PoseDetector
+class Spare(Generic[T]):
+    """Model phụ: không mở được hoặc hỏng giữa chừng thì chỉ phần này tắt."""
 
-    with ExitStack() as cleanup:
-        pose = PoseDetector(config)
-        cleanup.callback(pose.close)
-        hand = HandDetector(config)
-        cleanup.callback(hand.close)
-        objects = ObjectDetector(config)
-        cleanup.callback(objects.close)
-        crowd_pose = PoseDetector(config, primary.max_poses)
-        cleanup.callback(crowd_pose.close)
-        crowd_hand = HandDetector(config, primary.max_hands)
-        cleanup.callback(crowd_hand.close)
-        detector = SceneDetector(
-            config, pose, hand, objects, crowd=(crowd_pose, crowd_hand)
-        )
-        cleanup.pop_all()
-        return detector
+    def __init__(self, name: str, load: Callable[[], Detector[T]]) -> None:
+        self.name = name
+        self._model: Detector[T] | None = None
+        try:
+            self._model = load()
+        except Exception as exc:  # Thư viện suy luận ném đủ loại lỗi
+            self._fail(exc)
+
+    @property
+    def broken(self) -> bool:
+        """Đã tắt."""
+        return self._model is None
+
+    def _fail(self, exc: Exception) -> None:
+        logger.error("[MDL-02] Tắt phần nhận %s: %s", self.name, exc)
+
+    def detect(self, frame: Frame, timestamp_ms: int) -> T | None:
+        """Không có gì khi phần này đã tắt."""
+        if self._model is None:
+            return None
+        try:
+            return self._model.detect(frame, timestamp_ms)
+        except Exception as exc:
+            self._fail(exc)
+            model, self._model = self._model, None
+            with suppress(Exception):  # Model đã hỏng, đóng được thì tốt
+                model.close()
+            return None
+
+    def close(self) -> None:
+        """Đóng khi còn mở."""
+        if self._model is not None:
+            self._model.close()
+
+
+def build_scene(config: SensorSettings, primary: PrimarySettings) -> SceneDetector:
+    """Ba loại model phụ; thiếu loại nào thì loại đó tắt, app vẫn chạy."""
+
+    # Nạp trong hàm load để cả lỗi thiếu thư viện cũng chỉ tắt đúng một phần.
+    def pose(count: int = 1) -> Detector[tuple[Pose, ...]]:
+        from .pose import PoseDetector
+
+        return PoseDetector(config, count)
+
+    def hand(count: int = 2) -> Detector[tuple[Hand, ...]]:
+        from .hand import HandDetector
+
+        return HandDetector(config, count)
+
+    def objects() -> Detector[tuple[ObjectBox, ...]]:
+        from .object import ObjectDetector
+
+        return ObjectDetector(config)
+
+    return SceneDetector(
+        config,
+        Spare(BODY, pose),
+        Spare(HANDS, hand),
+        Spare(OBJECTS, objects),
+        crowd=(
+            Spare(BODY, lambda: pose(primary.max_poses)),
+            Spare(HANDS, lambda: hand(primary.max_hands)),
+        ),
+    )

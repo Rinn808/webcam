@@ -10,6 +10,8 @@ from shutil import which
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
+AI_VENV = ROOT / ".venv-ai"  # Tách riêng vì cần OpenCV và NumPy bản khác
+BUILD_VENV = ROOT / ".venv-build"  # Sạch, để bộ cài không kéo theo thư viện tùy chọn
 SAMPLE = "tests/samples/session.jsonl"
 PYTHON = (3, 11)  # Các bản thư viện trong requirements.txt được khóa cho bản này
 
@@ -17,13 +19,19 @@ PYTHON = (3, 11)  # Các bản thư viện trong requirements.txt được khóa
 TASKS: dict[str, tuple[str, list[list[str]]]] = {
     "run": ("Mở FocusCam", [["main.py"]]),
     "replay": (f"Phát lại tệp ghi, mặc định {SAMPLE}", [["main.py", "--replay"]]),
+    "mic-check": (
+        "Kiểm tra micro, quyền và giọng người trong 3 giây",
+        [["scripts/mic_check.py"]],
+    ),
+    "forget-apps": (
+        "Xóa tên ứng dụng đã lưu cho thẻ Đang làm dở",
+        [["scripts/forget_apps.py"]],
+    ),
     "record-voice": ("Thu giọng người thật", [["scripts/record_voice_pack.py"]]),
     "build-voice": (
-        "Tạo voice pack bằng TTS, hoặc --compare để nghe thử",
+        "Tạo voice pack bằng Gemini TTS, hoặc --preview để nghe thử",
         [["scripts/build_voice_pack.py"]],
     ),
-    "record-lips": ("Ghi mẫu môi", [["scripts/record_lip_words.py"]]),
-    "train-lips": ("Huấn luyện đọc môi", [["scripts/train_lip_reader.py"]]),
     "evaluate": (
         "Chấm nhận diện trên các bản ghi có nhãn",
         [["scripts/evaluate_activity.py"]],
@@ -40,9 +48,10 @@ TASKS: dict[str, tuple[str, list[list[str]]]] = {
 }
 
 
-def venv_python() -> Path | None:
+def venv_python(venv: Path | None = None) -> Path | None:
     """Python trong .venv; Windows đặt ở Scripts, macOS đặt ở bin."""
-    places = (VENV / "Scripts" / "python.exe", VENV / "bin" / "python")
+    venv = venv or VENV
+    places = (venv / "Scripts" / "python.exe", venv / "bin" / "python")
     return next((p for p in places if p.exists()), None)
 
 
@@ -83,12 +92,62 @@ def install(models: bool) -> int:
     return next((code for step in steps if (code := call([python, *step]))), 0)
 
 
+def install_captions(python: Path) -> int:
+    """Cài Whisper vào .venv rồi tải model."""
+    pip = [str(python), "-m", "pip", "install", "--only-binary=:all:"]
+    if code := call([*pip, "-r", "requirements-captions.txt"]):
+        return code
+    if code := call([str(python), "download_model.py", "--captions"]):
+        return code
+    print("Xong. Để bật, đặt speech.captions: true trong config/default.yaml.")
+    return 0
+
+
+def install_ai(python: Path) -> int:
+    """Tạo .venv-ai, cài thư viện AI rồi tải model."""
+    if venv_python(AI_VENV) is None:
+        if code := call([str(python), "-m", "venv", str(AI_VENV)]):
+            return code
+    pip = [str(venv_python(AI_VENV)), "-m", "pip", "install", "--only-binary=:all:"]
+    if code := call([*pip, "-r", "requirements-ai.txt"]):
+        return code
+    hub = ["-c", "requirements-captions.txt", "huggingface_hub"]
+    if code := call([str(python), "-m", "pip", "install", *hub]):
+        return code
+    if code := call([str(python), "scripts/download_ai_model.py"]):
+        return code
+    print("Xong. Để bật, đặt ai.provider: local trong config/default.yaml.")
+    return 0
+
+
+def package(python: Path) -> int:
+    """Dựng bộ cài trong .venv-build; kết quả nằm trong dist/."""
+    if venv_python(BUILD_VENV) is None:
+        if code := call([str(python), "-m", "venv", str(BUILD_VENV)]):
+            return code
+    build = str(venv_python(BUILD_VENV))
+    steps = [
+        ["-m", "pip", "install", "--only-binary=:all:", "-r", "requirements-build.txt"],
+        ["download_model.py"],
+        ["packaging/build.py"],
+    ]
+    return next((code for step in steps if (code := call([build, *step]))), 0)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Mã thoát khác 0 khi có lệnh lỗi."""
     parser = argparse.ArgumentParser(description=__doc__)
     tasks = parser.add_subparsers(dest="task", required=True, metavar="việc")
     setup = tasks.add_parser("install", help="Tạo .venv, cài thư viện, tải model")
     setup.add_argument("--no-models", action="store_true", help="Không tải model")
+    tasks.add_parser(
+        "install-ai", help="Cài AI quan sát (tùy chọn, khoảng 1 GB và model 3 GB)"
+    )
+    tasks.add_parser(
+        "install-captions",
+        help="Cài phụ đề Whisper (tùy chọn, khoảng 1.1 GB và model 480 MB)",
+    )
+    tasks.add_parser("package", help="Dựng bộ cài cho máy này vào thư mục dist")
     for name, (text, _) in TASKS.items():
         tasks.add_parser(name, help=text, add_help=False)
     args, extra = parser.parse_known_args(argv)
@@ -100,6 +159,15 @@ def main(argv: list[str] | None = None) -> int:
     if python is None:
         print("Chưa có .venv. Chạy trước: python tasks.py install")
         return 1
+    setups = {
+        "install-ai": install_ai,
+        "install-captions": install_captions,
+        "package": package,
+    }
+    if args.task in setups:
+        if extra:
+            parser.error(f"không hiểu {extra}")
+        return setups[args.task](python)
     if args.task == "replay":
         extra = [str(Path(p).resolve()) for p in extra] or [SAMPLE]
     commands = TASKS[args.task][1]

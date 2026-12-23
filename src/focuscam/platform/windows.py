@@ -1,21 +1,36 @@
 """Bản cài đặt cho Windows 10/11: toast qua PowerShell và giọng SAPI5."""
 
 import ctypes
+import shutil
 import subprocess
 import sys
 from base64 import b64encode
+from pathlib import Path, PureWindowsPath
+from tempfile import mkdtemp
 from typing import Any
 
 from ..alerts.notifiers import CommandNotifier, Popen
-from .base import Device, Permissions
+from .base import Access, Desktop, Device, Permissions
 
 # {title} và {message} là base64, nên dấu nháy hay $(...) trong câu không bao giờ
 # được PowerShell đọc như mã lệnh.
-_TOAST = """
+_TEXT = """
 $ErrorActionPreference = 'Stop'
 function Text($data) {{
   [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($data))
 }}
+"""
+_ASK = (
+    _TEXT
+    + """
+Add-Type -AssemblyName Microsoft.VisualBasic
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+[Microsoft.VisualBasic.Interaction]::InputBox((Text '{question}'), 'FocusCam')
+"""
+)
+_TOAST = (
+    _TEXT
+    + """
 $ns = 'Windows.UI.Notifications'
 [void][Windows.UI.Notifications.ToastNotificationManager, $ns, ContentType=WindowsRuntime]
 $kind = [Windows.UI.Notifications.ToastTemplateType]::ToastText02
@@ -27,17 +42,7 @@ $lines = $xml.GetElementsByTagName('text')
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 $manager::CreateToastNotifier('FocusCam').Show($toast)
 """  # noqa: E501
-# Chạy trong tiến trình con để việc đọc không chặn video và dừng được ngay.
-_SPEAK = """
-import sys, pyttsx3
-engine = pyttsx3.init('sapi5')
-for voice in engine.getProperty('voices'):
-    if sys.argv[1].lower() in voice.name.lower():
-        engine.setProperty('voice', voice.id)
-        break
-engine.say(sys.argv[2])
-engine.runAndWait()
-"""
+)
 
 
 MIN_SCALE = 0.5  # Nhỏ hơn thì không đọc được chữ
@@ -62,6 +67,10 @@ def display_scale(width: int, height: int, system: Any = ctypes) -> float:
 class WindowsPermissions(Permissions):
     """Windows không hỏi ứng dụng desktop; bị chặn thì mở thiết bị sẽ lỗi."""
 
+    def status(self, device: Device) -> Access:
+        """Chỉ biết khi mở thử thiết bị."""
+        return Access.UNKNOWN
+
     def ensure(self, device: Device, timeout: int) -> None:
         """Không có gì để chờ."""
 
@@ -70,13 +79,50 @@ class WindowsPermissions(Permissions):
         pane = "Camera" if device == "camera" else "Microphone"
         name = pane.lower()
         return (
-            f"Trong Settings → Privacy & security → {pane}, bật "
+            f"Trong Settings > Privacy & security > {pane}, bật "
             f'"Let desktop apps access your {name}" rồi mở lại.'
         )
 
 
 def _base64(text: str) -> str:
     return b64encode(text.encode()).decode("ascii")
+
+
+def _powershell(script: str) -> list[str]:
+    """Dùng -Command nên không cần nới ExecutionPolicy."""
+    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
+
+
+class WindowsDesktop(Desktop):
+    """InputBox của PowerShell và tên tệp chương trình đang ở phía trước."""
+
+    def __init__(self, popen: Popen = subprocess.Popen, system: Any = ctypes) -> None:
+        super().__init__(popen)
+        self._system = system
+
+    def command(self, question: str) -> list[str]:
+        """Bấm Cancel thì in dòng trống."""
+        return _powershell(_ASK.format(question=_base64(question)))
+
+    def _front(self) -> tuple[int, str] | None:
+        # shortcut: ứng dụng từ Microsoft Store hiện là ApplicationFrameHost,
+        # cần duyệt cửa sổ con khi thấy phiền.
+        user32, kernel32 = self._system.windll.user32, self._system.windll.kernel32
+        pid = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+        # 0x1000 là PROCESS_QUERY_LIMITED_INFORMATION, đủ để đọc đường dẫn.
+        handle = kernel32.OpenProcess(0x1000, False, pid.value)
+        if not handle:
+            return None
+        path = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_ulong(len(path))
+        try:
+            found = kernel32.QueryFullProcessImageNameW(
+                handle, 0, path, ctypes.byref(size)
+            )
+        finally:
+            kernel32.CloseHandle(handle)
+        return (pid.value, PureWindowsPath(path.value).stem) if found else None
 
 
 class ToastNotifier(CommandNotifier):
@@ -87,9 +133,10 @@ class ToastNotifier(CommandNotifier):
         self.title = title
 
     def command(self, message: str) -> list[str]:
-        """Dùng -Command nên không cần nới ExecutionPolicy."""
-        script = _TOAST.format(title=_base64(self.title), message=_base64(message))
-        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
+        """Tiêu đề và nội dung đi dưới dạng base64."""
+        return _powershell(
+            _TOAST.format(title=_base64(self.title), message=_base64(message))
+        )
 
     def cancel(self) -> None:
         """Thông báo đã hiện thì để Action Center giữ."""
@@ -104,4 +151,21 @@ class Sapi5Voice(CommandNotifier):
 
     def command(self, message: str) -> list[str]:
         """Không thấy giọng đã chọn thì Windows dùng giọng mặc định."""
-        return [sys.executable, "-c", _SPEAK, self.voice, message]
+        # Bản đóng gói không chạy được tệp .py nên tự gọi lại chính nó.
+        frozen = getattr(sys, "frozen", False)
+        start = "--speak" if frozen else str(Path(__file__).with_name("speak.py"))
+        return [sys.executable, start, self.voice, message]
+
+
+def install_update(
+    package: Path, app: Path, timeout: float, popen: Popen = subprocess.Popen
+) -> None:
+    """Mở bộ cài im lặng rồi để app thoát; packaging/windows.iss lo phần còn lại.
+
+    Windows không cho thay tệp đang chạy, nên việc sao lưu, tự kiểm tra và quay lại
+    bản cũ nằm trong bộ cài.
+    """
+    copy = Path(mkdtemp(prefix="focuscam-")) / package.name
+    shutil.copyfile(package, copy)
+    flags = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+    popen([str(copy), *flags, f"/DIR={app}"])

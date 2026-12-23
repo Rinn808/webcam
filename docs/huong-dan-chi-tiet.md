@@ -42,19 +42,35 @@ Cần một người nữa. **Xin phép họ trước.** Cách app phân biệt 
 - [ ] Bấm `q`: báo cáo in ra, CSV nằm trong thư mục dữ liệu mới.
 - [ ] Đặt `platform.notifier: toast` trong `config/default.yaml` rồi chạy: Terminal báo không chạy được `powershell.exe` nhưng ứng dụng không dừng. Đổi lại `auto`.
 
-### Checklist bước 4.3: phụ đề lời nói
+### Checklist phụ đề lời nói
+
+Làm trước: `python3 tasks.py install-captions`, rồi đặt `speech.captions: true`.
 
 - [ ] Mở ứng dụng: cạnh tên FocusCam có **Mic tắt**. macOS chưa hỏi quyền micro.
 - [ ] Bấm `m`, chọn **Cho phép**. Video không đứng hình trong lúc chờ. Biểu tượng chuyển sang **Mic đang bật**.
 - [ ] Nói một câu 3–4 giây rồi dừng. Phụ đề `[mic]` hiện sau khoảng 1 giây, có đủ chữ đầu câu, rồi tự ẩn sau 6 giây.
+- [ ] Quay mặt đi hoặc che miệng rồi nói: vẫn có phụ đề `[mic]`. Vạch âm lượng và chấm cạnh **Mic đang bật** sáng theo giọng.
 - [ ] Mấp máy môi không thành tiếng: không có phụ đề `[mic]`.
-- [ ] Bấm `p`: mic tắt theo camera. Bấm `p` lần nữa: mic bật lại.
+- [ ] Tắt quyền Microphone của ứng dụng đang chạy rồi mở lại FocusCam, bấm `m`: lý do và cách sửa hiện ở cạnh dưới video.
+- [ ] Bấm `p`: mic tắt theo camera. Bấm `p` lần nữa: mic bật lại. Bấm `m` lúc đang tạm dừng: hiện **Mic sẽ bật khi chạy lại**, bấm lần nữa để hủy.
 - [ ] Bấm `f` khi đang nói: FPS không giảm rõ so với lúc im lặng.
-- [ ] Chạy `python3 tasks.py record-lips`, ghi đủ mẫu. Tệp trong `lips` của thư mục dữ liệu chỉ là `.npz`.
-- [ ] Tắt mic, nói từng từ đã ghi: hiện `[môi …%]`. Nói từ khác hoặc mỉm cười: không hiện gì.
 - [ ] Không có bảng dữ liệu nào chứa lời nói: `sqlite3 ~/Library/Application\ Support/FocusCam/focuscam.sqlite "SELECT count(*) FROM transcripts"` trả về 0.
 
-Nếu phụ đề mic không hiện dù bạn nói rõ, hạ `speech.quiet_dbfs` (ví dụ −55). Nếu `python3 tasks.py record-lips` liên tục báo chưa bắt được, hạ `speech.lips.motion_speed`; nếu từ bị cắt muộn vì môi rung nhẹ, tăng lên.
+Nếu phụ đề mic không hiện dù bạn nói rõ, chạy `python3 tasks.py mic-check`. Nếu lệnh báo độ lớn chỉ hơi thấp, hạ `speech.quiet_dbfs` (ví dụ −55).
+
+### Checklist AI quan sát
+
+- [ ] Mặc định (`ai.provider: off`): app chạy như cũ, bấm `a` không có gì xảy ra. Đặt `local` mà chưa cài: bấm `a` thì hiện cách cài.
+- [ ] Chạy `python3 tasks.py install-ai`, mở app, bấm `a`: dòng "AI · … giây trước" hiện dưới khung mặt. Lần đầu lâu hơn vì phải nạp model.
+- [ ] Bấm `f` và so FPS lúc AI đang trả lời với lúc bình thường.
+
+### Checklist thẻ "Đang làm dở"
+
+1. Mở app, nhìn thẳng đến khi lấy xong mốc: hộp thoại "Bạn định làm gì?" hiện ra, video vẫn chạy. Gõ `Bài SQL câu 3` rồi bấm **Bắt đầu**.
+2. Mở VS Code, làm việc hai phút, rồi rời khỏi ghế hơn 60 giây.
+3. Ngồi lại, nhìn vào cửa sổ FocusCam: thẻ hiện 8 giây, đúng số phút, đúng ứng dụng và mục tiêu.
+4. Cầm điện thoại khoảng 30 giây rồi làm tiếp: không có thẻ.
+5. Chạy `python3 tasks.py forget-apps`: báo số lần đã xóa.
 
 ### Checklist bước 4.1
 
@@ -67,7 +83,7 @@ Dùng chế độ chạy bình thường. Khi thử từng động tác, giữ v
 - [ ] Chống cằm, sau đó bỏ tay ra và nâng cổ tay cao hơn vai, cách xa mặt. Kiểm tra hai nhãn vàng **Chạm tay lên mặt** và **Vươn vai**.
 - [ ] Nói vài giây, quay mặt đi trên 3 giây, rồi giả ngáp. Kiểm tra hai nhãn vàng **Nói chuyện**, **Nhìn đi chỗ khác** và nhãn đỏ **Ngáp**. Trong 4.1 ứng dụng chỉ dùng hình ảnh.
 - [ ] Ngồi yên, nhắm mắt trên 10 giây rồi mở lại. Quan sát thanh lịch sử chuyển đỏ. Nếu muốn đọc nhãn khi mắt nhắm, nhờ người bên cạnh nhìn màn hình từ ngoài khung hình. **Buồn ngủ** xuất hiện trước **Có thể đang ngủ**.
-- [ ] Giơ bàn tay xòe giữa mặt và camera: không được báo **Chạm tay lên mặt**. Quay camera xuống đến khi mất đầu: không được báo **Có thể đang ngủ**.
+- [ ] Lấy bàn tay che miệng: phải báo **Chạm tay lên mặt**. Giơ bàn tay xòe giữa mặt và camera: không được báo **Chạm tay lên mặt**. Quay camera xuống đến khi mất đầu: không được báo **Có thể đang ngủ**.
 - [ ] Hạ đầu thấp hơn vai để thử gục bàn. Khi mất dấu mặt nhưng còn nhận ra mũi ở dưới đường vai, nhãn là **Có thể đang ngủ**. Nếu chỉ thấy thân người, nhãn có thể là **Chưa xác định**. Rời hẳn khung hơn 3 giây để thử **Vắng mặt**.
 - [ ] Quan sát FPS khi có mặt và hai bàn tay trong khung. Thử `p` tạm dừng và tiếp tục, `l` bật/tắt trục, `c` hiệu chuẩn lại, `q` thoát.
 
@@ -250,7 +266,10 @@ Bấm vào cửa sổ **FocusCam** trước khi dùng phím.
 | `d` | Bật hoặc tắt Không làm phiền. Tạm dừng phiên khi vắng vẫn hoạt động. |
 | `f` | Bật hoặc tắt panel hiệu năng: ms từng giai đoạn, ba loại FPS, mức chất lượng. |
 | `r` | Bắt đầu hoặc dừng ghi số đo vào `recordings/` của thư mục dữ liệu, không ghi video. Phát lại bằng `--replay`. |
-| `m` | Bật hoặc tắt micro và phụ đề `[mic]`. |
+| `m` | Bật hoặc tắt micro và phụ đề `[mic]`. Lúc tạm dừng thì áp dụng khi chạy lại. |
+| `k` | Sửa khi app nhận nhầm có hoặc không đeo khẩu trang. |
+| `t` | Mở "Dữ liệu của tôi": xem, xuất, xóa, gói chẩn đoán, cập nhật. Camera tắt trong lúc xem. |
+| `a` | Hỏi AI quan sát ngay. |
 | `q` hoặc nút đóng cửa sổ | Nhả camera và thoát. |
 | `Ctrl+C` trong Terminal | Ngắt vòng lặp, nhả camera và đóng cửa sổ. |
 
@@ -416,7 +435,8 @@ Bộ pytest dùng dữ liệu giả, không bật webcam. Trong lần kiểm tra
 
 | Hiện tượng | Cách kiểm tra |
 | --- | --- |
-| Thiếu model hoặc lỗi SHA-256 | Chạy `.venv/bin/python download_model.py` khi có mạng rồi mở lại. |
+| Có mã lỗi như `CAM-02` | Tra bảng trong [SUPPORT.md](../SUPPORT.md). |
+| Thiếu model hoặc lỗi SHA-256 | Dùng bộ cài: cài lại. Dùng mã nguồn: chạy `python3 tasks.py install` khi có mạng rồi mở lại. |
 | MediaPipe không khởi tạo được đồ họa | Chạy từ Finder hoặc Terminal trong phiên macOS có giao diện. Sandbox hạn chế Metal có thể khiến thư viện dừng ngay khi khởi tạo. |
 | Tiến trình hiệu chuẩn dừng | Đưa mặt vào giữa khung, giảm ánh sáng ngược và nhìn thẳng. Kiểm tra camera đang bật và có số ở cột Hiện tại. |
 | Chưa lưu được mốc | Kiểm tra quyền ghi thư mục `data`, sau đó nhấn `c`. |
@@ -428,4 +448,4 @@ Bộ pytest dùng dữ liệu giả, không bật webcam. Trong lần kiểm tra
 
 ## Quyền riêng tư
 
-Chỉ sử dụng để tự theo dõi. Hãy bảo đảm những người khác trong khung hình biết và đồng ý. FocusCam xử lý hình ảnh trên máy, không gửi dữ liệu camera qua mạng. Mặc định không ghi ảnh, video hoặc âm thanh. Trên ổ đĩa, [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) chỉ có bốn số hiệu chuẩn ở `calibration.json`, nhật ký hành động, điểm và số người khác trong khung ở `focuscam.sqlite`, và CSV trong `reports/`. Bản cũ trong `data/` và `reports/` của dự án vẫn còn nếu bạn chưa xóa. Âm thanh chỉ ở trong bộ nhớ; văn bản phụ đề chỉ được lưu khi bật `speech.save_transcripts`. Mẫu môi trong `lips` là số đo, không có ảnh. Phím `r` ghi thêm số đo, không có ảnh, vào `recordings/`. App lọc người khác ra khỏi tệp này, nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Khi app nhầm người khác, hoặc tay, đồ vật của họ, là của bạn thì số đo đó được ghi như của bạn. Các tệp này cho biết bạn làm gì và lúc nào, nên đừng chia sẻ nếu chưa xem lại. Xóa chúng sau khi thoát nếu không cần lịch sử. Ảnh chỉ được lưu khi bạn tự bật `journal.save_snapshots`. Khi rời bàn, nhấn `p` và kiểm tra chỉ báo **Camera đã tắt** hoặc thoát bằng `q`.
+Chỉ sử dụng để tự theo dõi. Hãy bảo đảm những người khác trong khung hình biết và đồng ý. FocusCam xử lý hình ảnh trên máy, không gửi dữ liệu camera qua mạng. Mặc định không ghi ảnh, video hoặc âm thanh. Trên ổ đĩa, [thư mục dữ liệu](../README.md#dữ-liệu-người-dùng) chỉ có bốn số hiệu chuẩn ở `calibration.json`, nhật ký hành động, điểm, số người khác trong khung và tên ứng dụng bạn dùng trước mỗi lần rời đi lâu ở `focuscam.sqlite`, và CSV trong `reports/`. Bản cũ trong `data/` và `reports/` của dự án vẫn còn nếu bạn chưa xóa. Âm thanh chỉ ở trong bộ nhớ; văn bản phụ đề chỉ được lưu khi bật `speech.save_transcripts`. Phím `r` ghi thêm số đo, không có ảnh, vào `recordings/`. App lọc người khác ra khỏi tệp này, nhưng trước khi app nhận ra họ (thường chưa đến một hai giây đầu, khi người kia vừa vào khung), tọa độ tay hoặc thân của họ có thể nằm trong tệp. Khi app nhầm người khác, hoặc tay, đồ vật của họ, là của bạn thì số đo đó được ghi như của bạn. Các tệp này cho biết bạn làm gì và lúc nào, nên đừng chia sẻ nếu chưa xem lại. Phiên, báo cáo và bản ghi cũ hơn 30 ngày tự xóa khi mở app; muốn xóa sớm hơn thì bấm `t`. Ảnh chỉ được lưu khi bạn tự bật `journal.save_snapshots`. Khi rời bàn, nhấn `p` và kiểm tra chỉ báo **Camera đã tắt** hoặc thoát bằng `q`.

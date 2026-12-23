@@ -18,9 +18,9 @@ from focuscam.evaluation import (
     precision,
     recall,
 )
-from focuscam.storage.labels import HINT, KEYS
+from focuscam.storage.labels import HINT, KEYS, NAMES
 from focuscam.storage.labels import TrueLabel as T
-from focuscam.storage.recording import Entry, Recording
+from focuscam.storage.recording import AiLabel, Entry, Recording
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 15
@@ -53,7 +53,7 @@ def test_keys_match_the_request() -> None:
         T.ABSENT,
     ]
     assert HINT.startswith("0 Khác") and "6 Nhai kẹo" in HINT
-    assert HINT.endswith("7 Vắng mặt")
+    assert HINT.endswith("9 Nhắm mắt, ngủ")
 
 
 def test_absent_is_scored_as_its_own_class(config) -> None:
@@ -68,7 +68,7 @@ def test_absent_is_scored_as_its_own_class(config) -> None:
     assert precision(seconds, T.ABSENT) == 0.75
     assert precision(seconds, T.OTHER) == 0.8 and recall(seconds, T.OTHER) == 0.8
     text = describe_evaluation(seconds, config, "Mốc")
-    assert "| Vắng mặt | 4 | 75% | 75% |" in text
+    assert "| Vắng mặt | 4 | 75% | 75% | chưa đủ dữ liệu |" in text
 
 
 def test_judge_runs_the_current_rules(config, neutral, baseline, build_monitor) -> None:
@@ -159,3 +159,24 @@ def test_script_saves_without_overwriting(
     names["read_recording"] = lambda path: Recording(0, entries)
     assert main() == 0 and main() == 0
     assert len(list((tmp_path / "out").glob("eval_*.md"))) == 2
+
+
+def test_rules_and_ai_on_the_same_seconds(
+    config, neutral, baseline, build_monitor
+) -> None:
+    """AI được chấm ở giây chụp ảnh, không phải giây trả lời; luật chấm cùng giây đó."""
+    entries = part(neutral, baseline, T.EATING, 0, 20)
+    late = 12 * FPS  # Trả lời ở giây 12 cho ảnh chụp ở giây 8
+    entries[late] = replace(entries[late], ai=AiLabel(8.2, A.EATING, 0.9))
+    early = 13 * FPS  # Ảnh ở giây 1, còn trong settle_s nên không chấm
+    entries[early] = replace(entries[early], ai=AiLabel(1.0, A.EATING, 0.9))
+    seconds = judge("a", Recording(0, entries), config, build_monitor)
+    assert [s.ai for s in seconds if s.ai] == [A.EATING]
+    assert seconds[8 - 3].ai is A.EATING
+    text = describe_evaluation(seconds, config, "Mốc")
+    assert f"| {NAMES[T.EATING]} | 1 | 0% | 100% |" in text
+
+
+def test_report_without_ai_has_no_ai_table(config) -> None:
+    text = describe_evaluation([Second("a", T.OTHER, A.READING)], config, "Mốc")
+    assert "Luật và AI" not in text

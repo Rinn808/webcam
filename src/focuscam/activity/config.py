@@ -122,6 +122,7 @@ class ActivitySettings:
     face_touch_padding: float
     open_finger_ratio: float
     open_palm_ratio: float
+    open_palm_size: float
     near_palm_size: float
     touch_s: float
     contact_s: float

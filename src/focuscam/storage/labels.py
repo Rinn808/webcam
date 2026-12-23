@@ -13,7 +13,9 @@ class TrueLabel(StrEnum):
     DRINKING = "DRINKING"
     HAND_ON_FACE = "HAND_ON_FACE"
     CHEWING_GUM = "CHEWING_GUM"
-    ABSENT = "ABSENT"  # Trong tệp ghi là OTHER kèm away, xem recording.py
+    ABSENT = "ABSENT"  # Từ đây trở xuống lưu là OTHER kèm khóa riêng, xem recording.py
+    USING_PHONE = "USING_PHONE"
+    SLEEPING = "SLEEPING"
 
 
 NAMES = {
@@ -25,6 +27,8 @@ NAMES = {
     TrueLabel.HAND_ON_FACE: "Chống cằm",
     TrueLabel.CHEWING_GUM: "Nhai kẹo cao su",
     TrueLabel.ABSENT: "Vắng mặt",
+    TrueLabel.USING_PHONE: "Dùng điện thoại",
+    TrueLabel.SLEEPING: "Nhắm mắt, ngủ",
 }
-KEYS = {str(i): label for i, label in enumerate(TrueLabel)}  # Phím 0 đến 7
+KEYS = {str(i): label for i, label in enumerate(TrueLabel)}  # Phím 0 đến 9
 HINT = " · ".join(f"{key} {NAMES[label]}" for key, label in KEYS.items())

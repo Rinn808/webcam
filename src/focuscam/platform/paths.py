@@ -1,11 +1,12 @@
 """Thư mục dữ liệu người dùng theo chuẩn của từng hệ điều hành."""
 
 import logging
+import sys
 from pathlib import Path
 from shutil import copytree
 from tempfile import mkdtemp
 
-from platformdirs import user_data_path
+from platformdirs import site_config_path, user_data_path
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,19 @@ logger = logging.getLogger(__name__)
 def user_data_dir() -> Path:
     """~/Library/Application Support/FocusCam hoặc %LOCALAPPDATA%/FocusCam."""
     return user_data_path("FocusCam", appauthor=False)
+
+
+def managed_config() -> Path:
+    """Tệp IT đặt cho mọi người dùng; người dùng thường không sửa được chỗ này."""
+    return site_config_path("FocusCam", appauthor=False) / "focuscam.yaml"
+
+
+def app_folder() -> Path | None:
+    """FocusCam.app hoặc thư mục cài trên Windows; None khi chạy từ mã nguồn."""
+    if not getattr(sys, "frozen", False):
+        return None
+    program = Path(sys.executable)
+    return next((p for p in program.parents if p.suffix == ".app"), program.parent)
 
 
 def migrate(project: Path, target: Path) -> None:

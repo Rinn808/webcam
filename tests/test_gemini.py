@@ -247,7 +247,7 @@ def test_env_file_is_ignored_and_example_is_empty() -> None:
     assert example.splitlines()[-1] == "GEMINI_API_KEY="
 
 
-# --- Script: nghe thử và dự phòng
+# --- Script: nghe thử
 
 
 @pytest.fixture
@@ -270,35 +270,11 @@ def test_preview_saves_one_file_per_voice(script, client, voice) -> None:
     assert client.call_count == 8  # Nghe lại không tốn lượt gọi
 
 
-def test_missing_key_falls_back(script, monkeypatch, voice, caplog, tmp_path) -> None:
-    """Không có key thì gói dự phòng được tạo và ứng dụng vẫn có tiếng."""
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    real = script["load_engine"]
-    real.__globals__["ENV_FILE"] = tmp_path / "không có"
-    korva = Mock(license="Apache-2.0")
-    korva.synthesize.side_effect = lambda *a: (np.sin(np.arange(9000) / 20), RATE)
-
-    def load(choice, config):
-        return korva if choice.engine == "korva" else real(choice, config)
-
-    script["load_engine"] = load
-    clips = [Clip("a.light.1", "Chào bạn", "<laugh> Chào bạn")]
-    assert script["build_or_fall_back"](voice, "gemini", clips) == 1
-    assert "Chưa có GEMINI_API_KEY" in caplog.text
-    korva.synthesize.assert_called_once_with("Chào bạn")  # Engine khác không thấy thẻ
-    assert VoicePack.load(voice.root / "neural").find(clips)
-    script["load_engine"] = Mock(side_effect=ImportError("korvatts"))
-    shorter = [Clip("a.light.1", "Chào")]
-    assert script["build_or_fall_back"](voice, "gemini", shorter) == 1
-    assert "giọng hệ thống" in caplog.text
-
-
 # --- Cấu hình và thẻ âm thanh
 
 
-def test_default_config_prefers_gemini_then_neural() -> None:
+def test_pack_order() -> None:
     config = load_voice()
-    assert config.engine == "gemini" and config.fallback == "korva"
     assert config.packs == ("human", "gemini", "neural")
     assert engines.ENV_FILE == ROOT / ".env"
 
@@ -306,11 +282,10 @@ def test_default_config_prefers_gemini_then_neural() -> None:
 @pytest.mark.parametrize(
     ("old", "new", "error"),
     [
-        ("engine: gemini  ", "engine: gemma  ", "engine"),
         ("attempts: 6", "attempts: 0", "attempts"),
         ("      default: >-", "      khac: >-", "default"),
         ("wait_s: 5 ", "wait_s: 90 ", "wait_s"),
-        ("voice: khanh_vy, speed: 1.0}  #", "voice: khanh_vy, speed: 9}  #", "speed"),
+        ("    voice: Sulafat ", "    speed: 9\n    voice: Sulafat ", "speed"),
     ],
 )
 def test_bad_voice_config(tmp_path, old, new, error) -> None:
@@ -335,3 +310,14 @@ def test_tags_are_never_shown_or_read_aloud_by_others(tmp_path) -> None:
     path.write_text(body.replace("<sigh>", "<sigh"), encoding="utf-8")
     with pytest.raises(SettingsError, match="short pause"):
         load_lines(["x"], path)
+
+
+def test_build_without_a_key_is_explained(script, monkeypatch, voice, tmp_path, caplog):
+    """Chưa có key thì nói cách lấy; app vẫn có gói giọng đi kèm."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    script["load_engine"].__globals__["ENV_FILE"] = tmp_path / "không có"
+    config = SimpleNamespace(voice=voice)
+    monkeypatch.setitem(script, "load_settings", lambda: config)
+    monkeypatch.setattr(sys, "argv", ["build_voice_pack.py"])
+    assert script["main"]() == 1
+    assert "Chưa có GEMINI_API_KEY" in caplog.text

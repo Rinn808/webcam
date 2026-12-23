@@ -1,4 +1,4 @@
-"""Gom các khung đang nói thành đoạn, dùng chung cho âm thanh và môi."""
+"""Gom các khung đang nói thành đoạn."""
 
 from dataclasses import dataclass
 
@@ -36,8 +36,12 @@ class Segmenter:
         """Đang có đoạn mở."""
         return self._start is not None
 
-    def update(self, active: bool, now: float) -> Segment | None:
-        """Trả đoạn vừa chốt, hoặc None."""
+    def skip_before(self, now: float) -> None:
+        """Phần đệm của đoạn kế tiếp không lùi quá thời điểm này."""
+        self._floor = now
+
+    def update(self, active: bool, now: float, stop: bool = False) -> Segment | None:
+        """Trả đoạn vừa chốt, hoặc None; stop chốt ngay, không chờ hold_s."""
         if active:
             if self._start is None:
                 self._start = now
@@ -45,7 +49,7 @@ class Segmenter:
         if self._start is None:
             return None
         full = now - self._start >= self._max
-        if not full and now - self._last <= self._hold:
+        if not (full or stop) and now - self._last <= self._hold:
             return None
         start, self._start = self._start, None
         cut, self._cut = self._cut or full, full

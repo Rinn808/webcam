@@ -11,7 +11,7 @@ from ..features.geometry import Pixel
 from ..settings import MAX_PANEL_EVENTS
 from ..storage.journal import Event
 from ..storage.report import clock_text, duration_text
-from .style import GOLD, LINE, MINT, MUTED, TEXT, Canvas, font, px
+from .style import GOLD, LINE, MINT, MUTED, TEXT, Canvas, font, px, text_width
 
 SIDEBAR = 256
 HEIGHT = 504
@@ -88,12 +88,12 @@ def _events(draw: Canvas, events: Sequence[Event]) -> None:
         draw.text((34, y + 15), span, MUTED, font=font(12), anchor="lm")
 
 
-@lru_cache(maxsize=1)
-def _prompt() -> Frame:
-    draw = Canvas(286, 42, SURFACE)
-    draw.text(
-        (143, 21), "Nhìn thẳng vào màn hình", TEXT, font=font(18, True), anchor="mm"
-    )
+@lru_cache(maxsize=8)
+def _prompt(text: str) -> Frame:
+    face = font(18, True)
+    width = round(text_width(text, face)) + 60
+    draw = Canvas(width, 42, SURFACE)
+    draw.text((width // 2, 21), text, TEXT, font=face, anchor="mm")
     return draw.bgr()
 
 
@@ -126,9 +126,9 @@ def metrics_panel(
     return draw.bgr((SIDEBAR, height) if height < HEIGHT else None)
 
 
-def draw_prompt(view: Frame) -> None:
-    """Nhắc nhìn thẳng khi chưa có mốc hiệu chuẩn."""
-    prompt = _prompt()
+def draw_prompt(view: Frame, text: str) -> None:
+    """Việc cần làm khi chưa có mốc hiệu chuẩn."""
+    prompt = _prompt(text)
     h, w = prompt.shape[:2]
     x, y = (view.shape[1] - w) // 2, px(16)
     view[y : y + h, x : x + w] = prompt

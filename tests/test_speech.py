@@ -19,7 +19,6 @@ from focuscam.speech.microphone import (
     MicState,
     loudness,
 )
-from focuscam.speech.mode_selector import Mode, select_mode
 from focuscam.speech.segmenter import Segmenter
 from focuscam.speech.transcriber import load_transcriber
 from focuscam.speech.worker import Worker
@@ -67,20 +66,6 @@ def test_segment_reset() -> None:
     assert cutter.active
     cutter.reset()
     assert not cutter.active and cutter.update(False, 100) is None
-
-
-@pytest.mark.parametrize(
-    ("mic_on", "level", "ambient", "expected"),
-    [
-        (True, -25, -60, Mode.MIC),
-        (False, -25, -60, Mode.LIPS),
-        (True, -70, -60, Mode.LIPS),
-        (True, -20, -25, Mode.LIPS),
-    ],
-)
-def test_select_mode(config, mic_on, level, ambient, expected) -> None:
-    """Đọc môi khi mic tắt, thì thầm hoặc phòng ồn."""
-    assert select_mode(mic_on, level, ambient, config.speech) is expected
 
 
 def test_loudness_scale() -> None:
@@ -134,6 +119,35 @@ def test_denied_mic_reports_error(mic) -> None:
     mic._permissions.error = PermissionError("không")
     mic.open()
     wait_for(mic, MicState.ERROR)
+    assert mic.problem == "MIC-01: không Privacy micro"
+    mic.close()
+    assert mic.problem is None
+
+
+@pytest.mark.parametrize(
+    ("device", "message"),
+    [
+        (None, "MIC-02: Thiếu thư viện thu âm."),
+        (
+            Mock(query_devices=Mock(side_effect=ValueError("No input device"))),
+            "MIC-03: Không tìm thấy micro.",
+        ),
+        (
+            Mock(InputStream=Mock(side_effect=RuntimeError("busy"))),
+            "MIC-05: Không mở được micro.",
+        ),
+    ],
+)
+def test_problem_explains_each_failure(mic, monkeypatch, device, message) -> None:
+    """Lý do nằm ở câu tiếng Việt trên màn hình, chi tiết gốc ở Terminal."""
+    monkeypatch.setitem(sys.modules, "sounddevice", device)
+    mic.open()
+    wait_for(mic, MicState.ERROR)
+    assert mic.problem is not None and mic.problem.startswith(message)
+    monkeypatch.setitem(sys.modules, "sounddevice", Mock())
+    mic.open()
+    wait_for(mic, MicState.ON)
+    assert mic.problem is None
 
 
 def test_mic_turned_off_while_opening(mic, monkeypatch) -> None:
@@ -214,14 +228,15 @@ def test_worker_runs_in_another_process() -> None:
     "change",
     [
         {"engine": "gpt"},
-        {"quiet_dbfs": -20},
+        {"quiet_dbfs": 0},
+        {"captions": "yes"},
         {"hold_s": 0},
         {"mic_on_start": "yes"},
+        {"trigger": "abc"},
+        {"talking_bonus": 0},
     ],
 )
 def test_bad_speech_settings(config, change) -> None:
     """Cấu hình sai bị từ chối khi khởi động."""
     with pytest.raises(ValueError):
         replace(config.speech, **change)
-    with pytest.raises(ValueError):
-        replace(config.speech.lips, reader="khác")

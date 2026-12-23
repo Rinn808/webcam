@@ -70,7 +70,7 @@ rules:
 
   absent_pause:
     label: Vắng mặt, tạm dừng phiên
-    when: {attention: ABSENT}
+    when: {activity: ABSENT}                # Không dùng attention vì Chưa xác định cùng mức
     mode: continuous
     after_s: 300
     cooldown_s: 1

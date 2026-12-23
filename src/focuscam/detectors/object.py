@@ -87,6 +87,7 @@ class ObjectDetector:
     def __init__(self, config: SensorSettings) -> None:
         self.config = config
         verify_model(config.object_path, YOLO_SHA256)
+        ort.disable_telemetry_events()  # Bản Windows bật sẵn
         options = ort.SessionOptions()
         options.intra_op_num_threads = config.threads
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")

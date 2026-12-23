@@ -1,0 +1,143 @@
+name: Bộ cài
+
+# Chạy tay trong tab Actions, hoặc khi đẩy tag như v1.0.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # CẦN TÔI LÀM: thêm các secret này sau khi có tài khoản Apple Developer.
+      # Chưa có thì vẫn ra bộ cài, nhưng macOS sẽ cảnh báo khi mở.
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+      CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Nạp chứng chỉ Apple
+        if: env.CERTIFICATE != ''
+        run: |
+          security create-keychain -p ci build.keychain
+          security set-keychain-settings -lut 3600 build.keychain
+          security unlock-keychain -p ci build.keychain
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k build.keychain \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
+          security list-keychains -d user -s build.keychain login.keychain
+          xcrun notarytool store-credentials focuscam --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          echo "MACOS_NOTARY_PROFILE=focuscam" >> "$GITHUB_ENV"
+      - run: python tasks.py install
+      - run: python tasks.py package
+      - name: Cài từ .dmg rồi tự kiểm tra với thư mục nhà trống
+        run: |
+          mkdir "$RUNNER_TEMP/home" "$RUNNER_TEMP/disk"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/disk" dist/*.dmg
+          ditto "$RUNNER_TEMP/disk/FocusCam.app" "$RUNNER_TEMP/FocusCam.app"
+          hdiutil detach "$RUNNER_TEMP/disk"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin \
+            "$RUNNER_TEMP/FocusCam.app/Contents/MacOS/FocusCam" --self-test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: |
+            dist/FocusCam-*.dmg
+            dist/FocusCam-*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # CẦN TÔI LÀM: lệnh signtool đầy đủ, $f ở chỗ tên tệp. Trống thì không ký và
+      # SmartScreen sẽ cảnh báo khi mở.
+      WINDOWS_SIGN_COMMAND: ${{ secrets.WINDOWS_SIGN_COMMAND }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python tasks.py install
+      - run: python tasks.py package
+      - name: Cài im lặng, cài đè, gỡ giữ dữ liệu, gỡ xóa dữ liệu
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item dist/FocusCam-*-windows-x64.exe).FullName
+          $app = "$env:LOCALAPPDATA\Programs\FocusCam"
+          $data = "$env:LOCALAPPDATA\FocusCam"
+          function Run($file, $arguments) {
+            $done = Start-Process $file $arguments -Wait -PassThru
+            if ($done.ExitCode -ne 0) { throw "$file $arguments -> $($done.ExitCode)" }
+          }
+          function Expect($condition, $text) { if (-not $condition) { throw $text } }
+          function Uninstall($extra) {
+            Run "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $extra"
+            # Bộ gỡ chép mình ra chỗ khác rồi chạy tiếp, nên chờ thư mục biến mất.
+            for ($i = 0; $i -lt 60 -and (Test-Path "$app\FocusCam.exe"); $i++) { Start-Sleep 1 }
+            Expect (-not (Test-Path "$app\FocusCam.exe")) 'Chưa gỡ được ứng dụng'
+          }
+          Run $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER'
+          Run "$app\FocusCam.exe" '--self-test'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\focuscam.sqlite" 'thu'
+          Run $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER'
+          Expect (Test-Path "$data\focuscam.sqlite") 'Cài đè làm mất dữ liệu'
+          Expect (-not (Test-Path "$app.cu")) 'Còn sót bản sao lưu'
+          Uninstall ''
+          Expect (Test-Path "$data\focuscam.sqlite") 'Gỡ im lặng làm mất dữ liệu'
+          Run $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER'
+          Uninstall '/DELETEDATA'
+          Expect (-not (Test-Path "$data\focuscam.sqlite")) 'Chưa xóa dữ liệu'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/FocusCam-*-windows-x64.exe
+          if-no-files-found: error
+
+  # Bản nháp: chỉ thành bản phát hành khi có người bấm Publish trên GitHub.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # CẦN TÔI LÀM: nội dung tệp khóa tạo bằng scripts/sign_update.py keygen.
+      FOCUSCAM_UPDATE_KEY: ${{ secrets.FOCUSCAM_UPDATE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Ký bản kê cập nhật
+        if: env.FOCUSCAM_UPDATE_KEY != ''
+        run: |
+          pip install --only-binary=:all: cryptography==51.0.1
+          python scripts/sign_update.py sign "${GITHUB_REF_NAME#v}" dist dist/*.zip dist/*.exe
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "FocusCam $GITHUB_REF_NAME" dist/*

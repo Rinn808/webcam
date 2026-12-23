@@ -20,17 +20,19 @@ def _near(point: Point, box: Box, distance: float) -> bool:
 
 def _in_front(hand: Hand, face: Box, cfg: ActivitySettings) -> bool:
     """Tay giơ giữa mặt và ống kính, chỉ chồng lên mặt trên ảnh."""
-    # shortcut: ảnh phẳng không có độ sâu, nên nắm tay hoặc tay nghiêng giơ cách mặt
-    # một chút vẫn bị tính là chạm; cần camera đo độ sâu nếu muốn hơn thế.
+    # shortcut: ảnh phẳng không có độ sâu, nên tay nắm, nghiêng hoặc trông nhỏ giơ
+    # cách mặt một chút vẫn bị tính là chạm; cần camera đo độ sâu nếu muốn hơn thế.
     w, h = face[2] - face[0], face[3] - face[1]
     p = [(x / w, y / h) for x, y in hand.points]  # Đo bằng cỡ mặt
     knuckles = (5, 9, 13, 17)
     length, width = dist(p[0], p[9]), dist(p[5], p[17])
+    size = max(length, width)
     flat = width > cfg.open_palm_ratio * length and all(
         dist(p[i + 3], p[0]) > cfg.open_finger_ratio * dist(p[i], p[0])
         for i in knuckles
     )
-    return flat or max(length, width) > cfg.near_palm_size
+    # Tay xòe mà nhỏ so với mặt thì đang ở sát mặt, như khi che miệng
+    return size > (cfg.open_palm_size if flat else cfg.near_palm_size)
 
 
 def head_drop(pose: Pose | None, cfg: ActivitySettings) -> float | None:

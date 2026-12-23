@@ -1,4 +1,5 @@
 .venv/
+.venv-ai/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -12,6 +13,11 @@ __pycache__/
 /data/
 /models/
 /reports/
+# Kết quả đóng gói và khóa ký bản cập nhật.
+/build/
+/dist/
+/.venv-build/
+*.key
 # Giọng thu của người thật là dữ liệu riêng tư.
 /assets/voices/human/
 # API key và các giọng nghe thử.

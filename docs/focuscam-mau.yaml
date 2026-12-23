@@ -1,0 +1,18 @@
+# Cấu hình đặt sẵn cho cả tổ chức. Chỉ giữ lại những dòng muốn đổi.
+#
+# Chép tệp này, đặt tên focuscam.yaml, vào:
+#   macOS:   /Library/Application Support/FocusCam/focuscam.yaml
+#   Windows: C:\ProgramData\FocusCam\focuscam.yaml
+#
+# Chỉ các mục dưới đây được phép đổi. Mục khác, hoặc giá trị sai, làm ứng dụng dừng
+# với lỗi CFG-01. Không có cách nào tắt màn hình đồng ý, phím T, việc tự xóa dữ liệu,
+# hay chuyển dữ liệu sang chỗ khác bằng tệp này.
+
+camera: {index: 0, width: 1280, height: 720, fps: 30, mirror: true, permission_timeout_s: 60}
+preview: {scale: auto}
+platform: {camera: auto, notifier: auto, voice: auto}
+performance: {profile: balanced}   # low cho máy yếu, high cho máy mạnh
+speech: {device: null}             # Tên hoặc số micro
+resume: {track_apps: true}         # false: không lưu tên ứng dụng đang mở
+privacy: {keep_days: 30}           # Chỉ được đặt ngắn hơn, từ 1 đến 30
+update: {enabled: true}            # false: không bao giờ hỏi bản mới

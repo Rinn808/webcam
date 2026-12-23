@@ -124,13 +124,15 @@ class FaceBox:
         self._cfg = config
         self._filter = BoxFilter(config.box_filter)
 
-    def draw(self, region: Frame, result: AnalysisResult, scale: float) -> None:
-        """Vẽ vào vùng video đã thu nhỏ scale lần so với ảnh gốc."""
+    def draw(
+        self, region: Frame, result: AnalysisResult, scale: float
+    ) -> tuple[int, int] | None:
+        """Vẽ vào vùng video đã thu nhỏ; trả chỗ trống ngay dưới khung."""
         focus = result.focus
         activity = focus.activity if focus else None
         if focus is None or activity is None:
             self._filter.update(None, (), 0.0)
-            return
+            return None
         r = activity.result
         red = r.attention == AttentionLevel.DROWSY
         bright = pulse(focus.now, self._cfg.blink_hz) if red else 1.0
@@ -146,18 +148,19 @@ class FaceBox:
         else:
             quad = self._flat(region, result, focus.now, scale)
             if quad is None:
-                return
+                return None
             shape = quad
         low, high = shape.min(axis=0), shape.max(axis=0)
         if (high - low < MIN_SIDE).any():
-            return
+            return None
         front = shape[:4]
         if self._cfg.box_corners:
             _lines(region, _rounded_corners(front), False, color, px(3))
         else:
             _lines(region, [front], True, color, px(2))
         label = f"{r.label} · {r.confidence:.0%} · Focus {focus.score:.0f}"
-        self._draw_tag(region, _tag(label, r.color), low, high)
+        tag_end = self._draw_tag(region, _tag(label, r.color), low, high)
+        return max(round(low[0]), 0), max(round(high[1]) + 1, tag_end)
 
     def _flat(
         self, region: Frame, result: AnalysisResult, now: float, scale: float
@@ -201,12 +204,13 @@ class FaceBox:
         _lines(region, [cube[4:], cube[:4]], True, dim, px(1))
 
     @staticmethod
-    def _draw_tag(region: Frame, tag: Frame, low: Points, high: Points) -> None:
-        """Nhãn nằm trên khung, hết chỗ thì xuống dưới, luôn ở trong ảnh."""
+    def _draw_tag(region: Frame, tag: Frame, low: Points, high: Points) -> int:
+        """Nhãn nằm trên khung, hết chỗ thì xuống dưới; trả mép dưới của nhãn."""
         (h, w), (th, tw) = region.shape[:2], tag.shape[:2]
         if tw > w or th > h:
-            return
+            return 0
         top = round(low[1])
         y = min(max(top - th if top >= th else round(high[1]) + 1, 0), h - th)
         x = min(max(round(low[0]), 0), w - tw)
         region[y : y + th, x : x + tw] = tag
+        return y + th

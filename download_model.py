@@ -1,10 +1,9 @@
 """Chuẩn bị model để dùng ngoại tuyến, không truy cập camera."""
 
+import argparse
 import logging
 from http.client import HTTPException
 from urllib.request import urlopen
-
-from huggingface_hub import snapshot_download
 
 from src.focuscam.model import (
     HAND_SHA256,
@@ -19,7 +18,7 @@ from src.focuscam.model import (
 from src.focuscam.platform.base import PlatformError
 from src.focuscam.platform.factory import get_platform_services
 from src.focuscam.platform.process import setup_process
-from src.focuscam.settings import SettingsError, load_settings
+from src.focuscam.settings import Settings, SettingsError, load_settings
 
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/face_landmarker/"
@@ -42,11 +41,27 @@ VAD_URL = (  # Mã commit cố định phiên bản
 )
 
 
-def main() -> int:
+def _captions(config: Settings) -> None:
+    from huggingface_hub import snapshot_download
+
+    engines = get_platform_services(config.platform).engines
+    speech = config.speech.models_for(engines)[0]
+    logging.info("Đang kiểm tra %s (khoảng 480 MB)...", speech.repo)
+    # Mã commit cố định phiên bản; huggingface_hub kiểm tra từng tệp.
+    snapshot_download(speech.repo, revision=speech.revision, local_dir=speech.path)
+
+
+def main(argv: list[str] | None = None) -> int:
     """Bỏ qua phần đã có trên máy."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--captions", action="store_true", help="Chỉ tải Whisper.")
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
     try:
         cfg = load_settings()
+        if args.captions:
+            _captions(cfg)
+            return 0
         for path, url, digest in [
             (cfg.face.model_path, MODEL_URL, MODEL_SHA256),
             (cfg.sensors.pose_path, POSE_URL, POSE_SHA256),
@@ -61,11 +76,6 @@ def main() -> int:
                 with urlopen(url, timeout=cfg.face.download_timeout_s) as response:
                     install_model(path, response.read(), digest)
             logging.info("Đã xác thực SHA-256 của %s", path.name)
-        engines = get_platform_services(cfg.platform).engines
-        speech = cfg.speech.models_for(engines)[0]
-        logging.info("Đang kiểm tra %s (khoảng 480 MB)...", speech.repo)
-        # Mã commit cố định phiên bản; huggingface_hub kiểm tra từng tệp.
-        snapshot_download(speech.repo, revision=speech.revision, local_dir=speech.path)
     except (SettingsError, PlatformError, OSError, HTTPException, ModelError) as exc:
         logging.error("Không cài được model. %s", exc)
         return 1

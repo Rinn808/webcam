@@ -2,6 +2,7 @@
 
 import logging
 import multiprocessing
+import os
 import pickle
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from platformdirs.macos import MacOS
 from platformdirs.windows import Windows
 
 from focuscam.platform import accelerator, factory, paths, process
-from focuscam.platform.base import PlatformError
+from focuscam.platform.base import Access, PlatformError
 from focuscam.platform.common import PlyerNotifier, SoundDevicePlayer
 from focuscam.platform.config import PlatformSettings
 from focuscam.platform.factory import get_platform_services
@@ -121,6 +122,7 @@ def test_windows_commands_never_expose_text_to_powershell() -> None:
     voice = Sapi5Voice("An").command(tricky)
     assert voice[-2:] == ["An", tricky] and tricky not in voice[2]
     help_text = WindowsPermissions().help("micro")
+    assert WindowsPermissions().status("micro") is Access.UNKNOWN
     assert "Microphone" in help_text and "desktop apps" in help_text
 
 
@@ -137,8 +139,9 @@ def test_sapi5_script_selects_the_voice(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     args = Sapi5Voice("an").command("nghỉ nhé")
+    env = {**os.environ, "PYTHONPATH": str(tmp_path)}
     out = subprocess.run(
-        args, cwd=tmp_path, capture_output=True, text=True, timeout=20, check=True
+        args, env=env, capture_output=True, text=True, timeout=20, check=True
     )
     assert out.stdout.split("\n")[:3] == ["voice an", ascii("nghỉ nhé"), "xong"]
 
@@ -211,24 +214,6 @@ def test_yolo_provider(device: str, available: list[str], first: str, caplog) ->
     assert ("chuyển sang CPU" in caplog.text) == (device == "cuda")
 
 
-@pytest.mark.parametrize(
-    ("mps", "cuda", "asked", "found"),
-    [
-        (True, True, "auto", "mps"),
-        (False, True, "auto", "cuda"),
-        (False, False, "auto", "cpu"),
-        (True, False, "cpu", "cpu"),
-        (False, False, "cuda", "cpu"),
-    ],
-)
-def test_torch_device(monkeypatch, mps, cuda, asked, found) -> None:
-    torch = Mock()
-    torch.backends.mps.is_available.return_value = mps
-    torch.cuda.is_available.return_value = cuda
-    monkeypatch.setitem(sys.modules, "torch", torch)
-    assert accelerator.torch_device(asked) == found
-
-
 def test_whisper_uses_int8_without_nvidia(monkeypatch) -> None:
     library = Mock(get_cuda_device_count=Mock(return_value=0))
     monkeypatch.setitem(sys.modules, "ctranslate2", library)
@@ -252,7 +237,7 @@ def test_user_data_follows_system_convention(
     folder = "platformdirs.windows.get_win_folder"
     monkeypatch.setattr(folder, lambda name: f"LocalAppData/{name}")
     assert config.data_dir == paths.user_data_dir()
-    for path in (config.journal.path, config.speech.lips.data_dir):
+    for path in (config.journal.path, config.calibration.path):
         assert path.is_relative_to(config.data_dir)
     options = {"appname": "FocusCam", "appauthor": False}
     assert MacOS(**options).user_data_path.parts[-2:] == (
@@ -276,15 +261,15 @@ def test_old_data_is_copied_once(tmp_path: Path, caplog) -> None:
     project, target = tmp_path / "dự án", tmp_path / "App Support" / "FocusCam"
     paths.migrate(project, target)
     assert not target.exists()
-    (project / "data" / "lips").mkdir(parents=True)
+    (project / "data" / "cũ").mkdir(parents=True)
     (project / "reports").mkdir()
     (project / "data" / "calibration.json").write_text("cũ", encoding="utf-8")
-    (project / "data" / "lips" / "a.npz").write_bytes(b"1")
+    (project / "data" / "cũ" / "a.npz").write_bytes(b"1")
     (project / "reports" / "phien_1.csv").write_text("x", encoding="utf-8")
     with caplog.at_level(logging.INFO):
         paths.migrate(project, target)
     copied = {p.relative_to(target).as_posix() for p in target.rglob("*.*")}
-    assert copied == {"calibration.json", "lips/a.npz", "reports/phien_1.csv"}
+    assert copied == {"calibration.json", "cũ/a.npz", "reports/phien_1.csv"}
     assert (project / "data" / "calibration.json").is_file()
     (target / "calibration.json").write_text("mới", encoding="utf-8")
     paths.migrate(project, target)

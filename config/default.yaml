@@ -91,15 +91,18 @@ journal:
   save_snapshots: false
   snapshots_dir: snapshots
 
-# Phụ đề lời nói. Âm thanh chỉ nằm trong RAM, không bao giờ ghi ra đĩa.
+# Micro. Âm thanh chỉ nằm trong RAM, không bao giờ ghi ra đĩa.
 speech:
+  captions: false         # true: hiện phụ đề bằng Whisper. Cần cài thêm: tasks.py install-captions
   mic_on_start: false     # Bật hoặc tắt khi chạy bằng phím M
+  # vad: có giọng là ghi, kể cả giọng người khác hay TV. talking: chờ camera thấy
+  # Nói chuyện. both: cần cả hai, dùng khi quanh bạn có tiếng người khác.
+  trigger: vad
+  talking_bonus: 0.15     # Camera cũng thấy bạn nói thì cộng vào độ tin khi so min_confidence
   device: null            # Tên hoặc số thiết bị; null là micro mặc định của máy
-  quiet_dbfs: -50         # Nhỏ hơn mức này thì chuyển sang đọc môi
-  noisy_dbfs: -30         # Tiếng nền lớn hơn mức này thì chuyển sang đọc môi
+  quiet_dbfs: -50         # Nhỏ hơn mức này coi như im lặng
   level_s: 0.3            # Cửa sổ đo độ lớn hiện tại
-  ambient_s: 3            # Hằng số thời gian khi đo tiếng nền lúc không nói
-  pre_roll_s: 1.5         # Nhãn Nói chuyện trễ 0,9–1,2 giây nên phải lấy lùi âm thanh
+  pre_roll_s: 1.5         # Lấy lùi để đủ đầu câu; nhãn Nói chuyện trễ 0,9–1,2 giây
   hold_s: 0.8             # Im lặng lâu hơn mức này thì chốt câu
   min_s: 0.3
   max_s: 12               # Câu dài hơn được cắt và nhận dạng từng phần
@@ -120,23 +123,6 @@ speech:
   vad:                    # Có giọng người hay không; chỉ chạy khi mic bật
     model_path: models/silero_vad.onnx
     threshold: 0.5        # Xác suất từ mức này trở lên là có giọng
-  # Đọc môi: chỉ nhận các từ trong lip_vocab.yaml đã ghi mẫu.
-  lips:
-    reader: template      # template (3–5 mẫu mỗi từ) hoặc neural (cần tasks.py train-lips)
-    device: auto          # PyTorch: auto (mps, cuda rồi cpu), mps, cuda hoặc cpu
-    data_dir: lips
-    model_path: lip_reader.pt
-    frames: 30
-    motion_window_s: 0.1
-    motion_speed: 0.1     # Tốc độ điểm môi, lần khoảng cách hai mắt mỗi giây
-    pad_s: 0.15
-    hold_s: 0.4
-    min_s: 0.2
-    max_s: 2.5            # Cử động lâu hơn là nói cả câu, không phải một từ
-    neighbors: 3
-    band: 6               # DTW được lệch tối đa số khung này
-    tolerance: 1.4        # Xa hơn 1,4 lần khoảng cách thường gặp thì giảm tin cậy
-    min_confidence: 0.6
 
 face:
   model_path: models/face_landmarker.task
@@ -297,10 +283,11 @@ activity:
   phone_face_distance: 0.075
   mouth_distance: 0.075
   face_touch_padding: 0.012
-  # Tay giơ trước ống kính, không phải chạm mặt: xòe phẳng, hoặc quá to so với mặt
+  # Tay giơ trước ống kính, không phải chạm mặt: to so với mặt, tay xòe phẳng thì ngưỡng thấp hơn
   open_finger_ratio: 1.7  # Cổ tay đến đầu ngón / đến gốc ngón, cả bốn ngón
   open_palm_ratio: 0.7    # Bề ngang / bề dài lòng bàn tay
-  near_palm_size: 0.8     # Cỡ lòng bàn tay, tính bằng cỡ mặt
+  open_palm_size: 0.5     # Cỡ lòng bàn tay xòe, tính bằng cỡ mặt; che miệng đo được 0.32–0.35
+  near_palm_size: 0.8     # Như trên, cho tay không xòe
   touch_s: 0.4
   contact_s: 0.18
   chew_delta: 0.05
@@ -329,3 +316,70 @@ mouth:
 evaluation:
   settle_s: 3.0           # Bỏ qua sau mỗi lần đổi nhãn: tay còn ở bàn phím, luật chưa kịp đổi
   max_confusion: 0.10     # Mục tiêu tỉ lệ nhầm giữa Nói chuyện và Ăn
+  tuning_people: []       # Mã người đã dùng để chỉnh ngưỡng, ví dụ [P01]; không được vào tập kiểm tra
+  min_people: 5           # Ít người hơn thì báo cáo ghi "chưa đủ dữ liệu", không tính khoảng tin cậy
+  min_class_s: 60         # Mỗi lớp cần ít nhất ngần này giây
+  alert_tolerance_s: 10   # Báo muộn hơn mức này sau khi hành vi đã hết thì tính là báo sai
+
+# AI quan sát: ý kiến thứ hai khi luật không chắc. Cần cài thêm: tasks.py install-ai
+ai:
+  provider: "off"         # off: tắt; local: chạy trên máy (Mac chip Apple)
+  local_repo: mlx-community/Qwen3-VL-4B-Instruct-4bit  # Khoảng 3.1 GB; bản 2B nhẹ hơn, 1.8 GB
+  local_revision: 2fd8dacbdb8f1e54b8c005f081ec5bf79c56376b
+  local_path: models/qwen3-vl-4b
+  share_transcript: false # true: kèm câu mic vừa nghe được, vẫn chỉ ở trên máy
+  image_side: 512         # Cạnh dài của ảnh gửi cho AI, pixel
+  interval_s: 15          # Nhịp hỏi đều, giãn ra khi max_per_hour không đủ
+  min_gap_s: 5            # Hai lượt tự hỏi cách nhau ít nhất
+  max_per_hour: 300       # Trần cho mọi lượt; app tự hỏi dùng khoảng 80%, còn lại cho phím A
+  conflict_s: 10          # Nói và Ăn cùng hiện trong khoảng này là mâu thuẫn
+  unknown_s: 5            # Chưa xác định lâu hơn mức này là không chắc
+  low_confidence: 0.5     # Luật dưới mức này là không chắc
+  trust_confidence: 0.7   # AI phải đạt mức này mới được thay nhãn của luật
+  ttl_s: 30               # Ý kiến hết hạn sau ngần này giây kể từ lúc chụp
+  load_timeout_s: 180
+  timeout_s: 45
+  max_failures: 3         # Hỏng liên tiếp thì tắt AI đến khi bấm A
+
+# Dữ liệu cá nhân. Bấm T trong ứng dụng để xem, xuất hoặc xóa.
+privacy:
+  keep_days: 30           # Phiên, báo cáo, bản ghi và ảnh cũ hơn số ngày này tự xóa khi mở app
+  consent_path: consent.json
+
+# Cập nhật. Chỉ gửi số phiên bản; luôn hỏi trước khi tải. Để trống url hoặc public_key
+# thì không bao giờ ra mạng.
+update:
+  enabled: true
+  url: ""                 # Địa chỉ update.json, phải là https
+  public_key: ""          # Tạo bằng scripts/sign_update.py keygen
+  timeout_s: 10
+  max_mb: 600             # Từ chối gói lớn hơn
+  test_timeout_s: 120     # Bản mới phải tự kiểm tra xong trong thời gian này
+
+# Nhật ký lỗi kỹ thuật, chỉ nằm trên máy. Vào phím T để xem trước và xuất gói chẩn đoán.
+support:
+  logs_dir: logs
+  log_kb: 500             # Mỗi ngày tối đa hai tệp cỡ này
+
+# Ánh sáng và khẩu trang. Độ sáng từ 0 (đen) đến 255 (trắng).
+# Trên 30 ảnh công khai được làm tối dần: từ độ sáng mặt khoảng 20 trở xuống thì bắt đầu
+# mất dấu nhiều mặt. Ngưỡng khẩu trang chỉ thử trên khẩu trang vẽ giả, xem README.
+conditions:
+  dark_luma: 20           # Mặt (hoặc cả ảnh khi không thấy mặt) tối hơn mức này là thiếu sáng
+  light_luma: 26          # Sáng hơn mức này thì chấm tiếp
+  dark_s: 1.0             # Phải tối liên tục chừng này giây
+  backlight_ratio: 0.5    # Mặt tối hơn một nửa cả ảnh là ngược sáng, chỉ nhắc
+  mask_color: 12          # Nửa dưới mặt lệch màu so với trán hơn mức này
+  bare_color: 8           # Lệch ít hơn mức này là không đeo
+  mask_lips: 1.5          # và môi không đỏ hơn vùng quanh miệng quá mức này
+  bare_lips: 3
+  mask_s: 3               # Phải thấy liên tục chừng này giây
+  mask_interval_s: 0.5
+
+# Thẻ "Đang làm dở": rời đi lâu rồi quay lại thì nhắc việc đang làm và mục tiêu.
+resume:
+  track_apps: true        # Chỉ lấy TÊN ứng dụng đang ở phía trước; false: không theo dõi
+  poll_s: 1.0             # Nhịp xem ứng dụng nào ở phía trước
+  away_s: 60              # Mất tập trung hoặc vắng mặt lâu hơn mức này mới tính là rời đi
+  card_s: 8               # Thẻ tự ẩn sau số giây này
+  steady_s: 30            # Tập trung liên tục chừng này là đã quay lại việc

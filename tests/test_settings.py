@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from focuscam.settings import SettingsError, load_settings
+from focuscam.settings import DEFAULT_PATH, SettingsError, load_settings
 
 
 def test_defaults_ignore_working_directory(
@@ -78,3 +78,12 @@ def test_invalid_primary_settings(tmp_path: Path, key: str, value: object) -> No
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(SettingsError, match=key):
         load_settings(path)
+
+
+def test_ai_can_be_turned_off_without_quotes(tmp_path: Path) -> None:
+    """YAML đọc off không có nháy là false; người dùng không cần biết điều đó."""
+    text = DEFAULT_PATH.read_text(encoding="utf-8")
+    assert load_settings().ai.provider == "off"
+    path = tmp_path / "config.yaml"
+    path.write_text(text.replace('provider: "off"', "provider: off"), encoding="utf-8")
+    assert load_settings(path).ai.provider == "off"

@@ -49,6 +49,7 @@ def test_main_wires_analysis(monkeypatch: pytest.MonkeyPatch, check: bool) -> No
     assert app.analysis is not None
     assert (app.analysis.store is None) == check
     assert (app.journal is None) == check
+    assert (app.resume is None) == check
     assert app.snapshots is None
     assert app.analysis.calibration.progress == 0
     assert app.analysis.scene_detector is not None
@@ -64,10 +65,28 @@ def test_failed_second_face_model_closes_the_first(
     monkeypatch.syspath_prepend(str(ROOT))
     import main
     from src.focuscam.detectors import face
+    from src.focuscam.model import ModelError
 
     follower = Mock()
-    broken = Mock(side_effect=[follower, main.ModelError("hỏng")])
+    broken = Mock(side_effect=[follower, ModelError("hỏng")])
     monkeypatch.setattr(face, "FaceDetector", broken)
-    with pytest.raises(main.ModelError):
+    with pytest.raises(ModelError):
         main._analysis(main.load_settings(), True, Mock())
     follower.close.assert_called_once()
+
+
+def test_core_app_does_not_need_optional_libraries() -> None:
+    """Bản cài gọn không có PyTorch, Whisper hay thư viện gọi mạng."""
+    optional = ("torch", "mlx_whisper", "faster_whisper", "huggingface_hub", "google")
+    code = (
+        "import sys\n"
+        f"for name in {optional}: sys.modules[name] = None\n"
+        "import main, download_model\n"
+        "from src.focuscam.settings import load_settings\n"
+        "from src.focuscam.clock import MonotonicClock\n"
+        "from src.focuscam.platform.factory import get_platform_services\n"
+        "cfg = load_settings()\n"
+        "main._speech(cfg, MonotonicClock(), get_platform_services(cfg.platform))\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True)
+    assert done.returncode == 0, done.stderr.decode()

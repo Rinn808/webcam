@@ -12,21 +12,11 @@ from .polish import polish
 MAX_FAILURES = 3  # Chừng này câu hỏng liên tiếp thì coi như mất mạng
 
 
-def _direction(clip: Clip, choice: VoiceChoice, config: VoiceSettings) -> list[str]:
-    """Lời và style. Chỉ gemini hiểu thẻ như <laugh>, engine khác sẽ đọc to lên."""
-    if choice.engine == "gemini":
-        return [clip.script or clip.text, config.gemini.style(clip.id)]
-    return [clip.text]
-
-
 def fingerprint(clip: Clip, choice: VoiceChoice, config: VoiceSettings) -> str:
-    """Đổi chữ, engine, giọng, model, style, mẫu giọng hay âm lượng đều ra mã mới."""
-    text, *style = _direction(clip, choice, config)
-    if choice.engine == "gemini":
-        style.append(config.gemini.model)
-    sample = config.clone.sample
-    voice = sha256(sample.read_bytes() if sample else b"").hexdigest()
-    key = (text, choice, config.level_dbfs, voice, *style)
+    """Đổi chữ, engine, giọng, model, style hay âm lượng đều ra mã mới."""
+    style = config.gemini.style(clip.id)
+    text = clip.script or clip.text
+    key = (text, choice, config.level_dbfs, style, config.gemini.model)
     return sha256(repr(key).encode("utf-8")).hexdigest()
 
 
@@ -46,13 +36,14 @@ def build_pack(
     if not todo:
         return 0, []
     engine = load(choice, config)
-    cloned = choice.engine == "vieneu" and config.clone.sample
     failed: list[Clip] = []
     streak = 0
     for i, clip in enumerate(todo, 1):
         step = f"[{i}/{len(todo)}] {clip.id}"
         try:
-            samples, rate = engine.synthesize(*_direction(clip, choice, config))
+            samples, rate = engine.synthesize(
+                clip.script or clip.text, config.gemini.style(clip.id)
+            )
             audio = polish(samples, rate, config.level_dbfs)
         except (ClipError, ValueError) as exc:  # ValueError: không nghe thấy tiếng
             report(f"{step}: bỏ qua. {exc}")
@@ -63,7 +54,7 @@ def build_pack(
             continue
         streak = 0
         pack.source = choice.engine
-        pack.voice = "nhân bản, chủ giọng đã đồng ý" if cloned else choice.voice
+        pack.voice = choice.voice
         pack.license = engine.license
         pack.save(clip, audio, rate, marks[clip])
         report(f"{step}: {clip.text}")
